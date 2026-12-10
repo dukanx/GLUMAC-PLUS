@@ -2,12 +2,12 @@ package com.glumacplus.food_ordering.service;
 
 import com.glumacplus.food_ordering.dto.SmenaStanjeDto;
 import com.glumacplus.food_ordering.dto.SmenaStatDto;
-import com.glumacplus.food_ordering.model.Porudzbina;
 import com.glumacplus.food_ordering.model.Proizvod;
 import com.glumacplus.food_ordering.model.RazlogNedostupnosti;
 import com.glumacplus.food_ordering.model.SmenaStanje;
 import com.glumacplus.food_ordering.model.StatusPorudzbine;
 import com.glumacplus.food_ordering.repository.PorudzbinaRepository;
+import com.glumacplus.food_ordering.repository.PorudzbinaRepository.SmenaProjekcija;
 import com.glumacplus.food_ordering.repository.ProizvodRepository;
 import com.glumacplus.food_ordering.repository.SmenaStanjeRepository;
 import org.slf4j.Logger;
@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -175,21 +176,15 @@ public class SmenaService {
     }
 
     private SmenaStatDto statistika(int brojProizvoda) {
-        LocalDate danas = LocalDate.now(clock);
-        List<Porudzbina> danasnje = porudzbinaRepo.findAllByStatus(StatusPorudzbine.REALIZOVANA).stream()
-                .filter(p -> p.getDatum() != null && p.getDatum().toLocalDate().equals(danas))
-                .toList();
+        // Sabira baza, ne Java: ranije su se učitavale SVE realizovane porudžbine
+        // od početka rada pa filtrirale na današnje, što poskupljuje svakog dana.
+        LocalDateTime pocetakDana = LocalDate.now(clock).atStartOfDay();
+        SmenaProjekcija s = porudzbinaRepo.sazetakSmene(
+                StatusPorudzbine.REALIZOVANA, pocetakDana, pocetakDana.plusDays(1));
 
-        BigDecimal promet = danasnje.stream()
-                .map(Porudzbina::getUkupanIznos)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal promet = s.getPromet() != null ? s.getPromet() : BigDecimal.ZERO;
+        long prosecnaPriprema = s.getProsecnaPriprema() != null ? Math.round(s.getProsecnaPriprema()) : 0;
 
-        long prosecnaPriprema = Math.round(danasnje.stream()
-                .filter(p -> p.getProcenjenoVreme() != null)
-                .mapToInt(Porudzbina::getProcenjenoVreme)
-                .average()
-                .orElse(0));
-
-        return new SmenaStatDto(brojProizvoda, danasnje.size(), promet, prosecnaPriprema);
+        return new SmenaStatDto(brojProizvoda, s.getBroj(), promet, prosecnaPriprema);
     }
 }
