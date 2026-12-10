@@ -43,33 +43,48 @@ public class RadnoVremeService {
     }
 
     /**
-     * Da li je restoran trenutno u radnom vremenu. Ako nije definisan nijedan
-     * aktivan interval, smatra se da je otvoren. Jedinstveno mesto istine —
+     * Da li je restoran trenutno u radnom vremenu. Ako nijedan dan nije
+     * označen kao radni, lokal je <b>zatvoren</b>. Ranije je u tom slučaju bio
+     * „otvoren 0–24", pa bi vlasnik koji isključi sve dane (npr. zbog odmora)
+     * dobio suprotno od onoga što je hteo. Jedinstveno mesto istine —
      * koriste ga i {@link PorudzbinaService} (blokada poručivanja van radnog
      * vremena) i {@link SmenaService} (automatsko otvaranje/zatvaranje smene).
+     *
+     * <p>Interval preko ponoći pripada danu u kom <b>počinje</b>: petak 18–02
+     * znači da je otvoreno i u subotu do 02h, bez obzira na to da li subota
+     * uopšte radi. Zato se posle ponoći gleda i jučerašnji raspored. Ranije se
+     * gledao samo današnji dan, pa je rep petka zavisio od subotnjeg reda.</p>
      *
      * @return {@code true} ako je trenutno u okviru nekog aktivnog intervala
      */
     public boolean jeOtvorenoSada() {
-        if (repository.findByAktivno(true).isEmpty()) {
-            return true;
-        }
         LocalDateTime now = LocalDateTime.now(clock);
-        DanUNedelji dan = mapDan(now.getDayOfWeek());
+        DanUNedelji danas = mapDan(now.getDayOfWeek());
+        DanUNedelji juce = mapDan(now.getDayOfWeek().minus(1));
         LocalTime vreme = now.toLocalTime();
-        return repository.findByDanAndAktivno(dan, true).stream()
-                .anyMatch(interval -> uIntervalu(vreme, interval));
+
+        // Jedan upit za sve aktivne dane (najviše 7 redova), pa filtriranje u Javi.
+        return repository.findByAktivno(true).stream().anyMatch(interval ->
+                (interval.getDan() == danas && pocinjeDanas(vreme, interval))
+                || (interval.getDan() == juce && trajeOdJuce(vreme, interval)));
     }
 
-    /** Da li vreme pada unutar intervala; podržava i intervale koji prelaze ponoć. */
-    private boolean uIntervalu(LocalTime vreme, RadnoVreme interval) {
+    /** Deo intervala koji pada u dan u kom interval počinje. */
+    private boolean pocinjeDanas(LocalTime vreme, RadnoVreme interval) {
         LocalTime od = interval.getOdVremena();
         LocalTime doV = interval.getDoVremena();
         if (!od.isAfter(doV)) {
             return !vreme.isBefore(od) && !vreme.isAfter(doV);
         }
-        // Interval prelazi ponoć.
-        return !vreme.isBefore(od) || !vreme.isAfter(doV);
+        // Prelazi ponoć: danas važi samo od početka do kraja dana.
+        return !vreme.isBefore(od);
+    }
+
+    /** Rep jučerašnjeg intervala koji je prešao ponoć. */
+    private boolean trajeOdJuce(LocalTime vreme, RadnoVreme interval) {
+        LocalTime od = interval.getOdVremena();
+        LocalTime doV = interval.getDoVremena();
+        return od.isAfter(doV) && !vreme.isAfter(doV);
     }
 
     private DanUNedelji mapDan(DayOfWeek dow) {

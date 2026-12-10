@@ -106,6 +106,30 @@ Opis problema (zadržan jer objašnjava zašto `@EntityGraph` nije bio rešenje)
 Zašto ne `@EntityGraph(attributePaths = {"stavke", "stavke.dodaci"})`: sa `Page` i fetch-om kolekcije Hibernate pređe na paginaciju u memoriji (`HHH000104`), što je gore od N+1. Alternativa bi bila strana ID-jeva (`Page<Long>`) pa `join fetch` za te ID-jeve, ali `@BatchSize` daje isti efekat bez ijedne izmene u upitima.
 Isti obrazac je važio i za `/moje` (istorija kupca) i `findAllByStatus` — pokriveno istom izmenom.
 
+### Pregled logike pred launch (2026-12-10)
+
+**✅ Količina je ceo broj.** Bila je `double` sa samo `@Positive`, pa je API primao `"kolicina": 0.01` (palačinka za par dinara) i milion komada. Ulazni DTO-ovi su sad `int`, stavka 1–50, dodatak 1–5, a `spring.jackson.deserialization.accept-float-as-int=false` odbija razlomak umesto da ga tiho odseče. Pokvaren ili pogrešno tipiziran JSON sad vraća 400, ne 500. Kolone u bazi su ostale `double`: kroz ulaz više ne može da uđe razlomak, pa promena tipa kolone nije hitna.
+**✅ Radno vreme: nijedan radni dan znači zatvoreno.** Ranije je značilo 0–24.
+**✅ Radno vreme preko ponoći.** Gledao se samo današnji red, pa je petak 18–02 u subotu u 01h zavisio od toga kako je podešena subota. Interval sad pripada danu u kom počinje, a posle ponoći se gleda i jučerašnji rep.
+**✅ Kupac otkazuje samo dok je porudžbina NOVA.** Kad je prihvaćena, palačinka je već na ringli; posle toga otkazuje zaposleni.
+
+**🔲 Indeks `porudzbine(status, datum)`.** Po tome filtriraju analitika, sažetak smene i panel, a indeksa nema (postoje samo na `korisnik_id` i `tip_porudzbine`). Migracija: `CREATE INDEX IF NOT EXISTS idx_porudzbine_status_datum ON porudzbine(status, datum);`. Redosled kolona je bitan: prvo ona koja se poredi sa `=` (status), pa ona po opsegu (datum). Sa par stotina redova Postgres će svejedno čitati celu tabelu, jer je to jeftinije; indeks počinje da vredi kad porudžbine narastu. Proveriti sa `EXPLAIN ANALYZE` pre i posle.
+
+**🔲 Konkurentnost.** Jedan lokal i jedan ekran ne znače da nema istovremenih zahteva. Dupli dodir na tabletu, ponovno slanje na sporoj mreži (merili smo 250–800 ms po putovanju do baze) ili kupac i zaposleni u istoj sekundi (kupac otkazuje, zaposleni prihvata) daju dva zahteva koja se preklope.
+- **Status porudžbine:** `@Version` na `Porudzbina` (optimistic locking), konflikt postaje 409. Pokriva i dvostruko „Preuzeto": oba zahteva danas pročitaju iste stare bodove i oba upišu isti zbir, pa se bodovi slučajno dodele jednom, ali kupac dobije dve notifikacije.
+- **Bodovi (ili pečati u novom loyalty-ju):** atomični `UPDATE ... set broj = broj + :n`, ne čitanje pa upis u Javi. Napomena: ranije je ovde pisalo da slanje promene umesto stanja sprečava gaženje kod istovremenih ispravki. Ne sprečava: `promeniBodove` čita, sabira u Javi i upisuje. Ako se u istom trenutku porudžbina preuzme, jedan od dva upisa pregazi drugi i bodovi se izgube (izgubljeni upis, *lost update*).
+- **Više aktivnih porudžbina po kupcu:** dozvoliti (npr. naknadno piće), do 3 istovremeno, i prikazati sve u praćenju. Protiv slučajnih duplikata (isti klik poslat dvaput) ide idempotency key: frontend pravi UUID po kliku na „Naruči", backend ga čuva pod jedinstvenim indeksom i za ponovljeni ključ vraća već napravljenu porudžbinu.
+
+**🔲 Ograničenje pokušaja prijave.** `POST /api/auth/login` nema nikakvo ograničenje, pa se lozinka može pogađati bez kraja. Radi se pred deploy, jer zavisi od toga da li je ispred aplikacije proxy: ako jeste, IP klijenta stiže u `X-Forwarded-For`, a ne kao adresa veze, i limiter mora da zna kome da veruje.
+
+**🔲 Loyalty: pečat-kartica (dogovoreno 2026-12-10).** Zamenjuje nivoe i bodove; pre launcha, dok ima 8 naloga.
+- **Pečat po porudžbini**, ne po palačinci (sto od četvoro inače skupi 4 pečata odjednom). Minimalan iznos računa tek treba odrediti.
+- **Plaća se uvek za šankom**, pa QR od 60 sekundi na ekranu zaposlenog radi: kupac skenira na šanku, pečat se upiše dok stoji tu i vidi ga.
+- **Gost preko broja telefona, bez registracije** (ne žele svi nalog). Nalog ostaje kao opcija; broj telefona spaja oba.
+- **Wolt i Glovo ne daju pečate.** Svoje dostave nemamo, pa pečat važi za preuzimanje preko našeg sajta i za šank. To gura goste ka kanalu bez provizije.
+- **Otvoreno: potvrda pri iskorišćavanju nagrade.** Upisati pečat na pogrešan broj je bezopasno, ali iskoristiti tuđu besplatnu palačinku samo kucanjem tuđeg broja ne sme. Predlog: kartica se veže za uređaj na kom je prvi put potvrđena (tajni token u pregledaču), a SMS kod samo pri prelasku na novi telefon.
+- Promo kodovi tek posle launcha, uz pravilo jedna pogodnost po porudžbini.
+
 ---
 
 ## Frontend — po prioritetu
@@ -165,12 +189,12 @@ Radi se po dizajnu iz `Website redesign concept (1)/design_handoff_glumac_plus/`
 Backend dopune uz ovo: `ProizvodDto` dobio `ukus` i `jedinicaMere` više nije obavezna (nijedan proizvod je nema, a `@NotBlank` bi blokirao čuvanje); `update()` sad postavlja i `opis` i `ukus` (ranije ih je ignorisao); `ProizvodViewDto` vraća i `alergeniIds` da forma zna šta je već izabrano; kreiranje/izmena/brisanje proizvoda **zaključani na ADMIN** (zaposlenom ostaje samo `/dostupnost`, tj. 86-lista u smeni).
 
 **✅ Faza 2 — RADNO VREME + ZAPOSLENI.** `AdminRadnoVreme.tsx`: sedam dana, uključivanje/isključivanje radnog dana i sat od–do, čuvanje po redu (dugme se pali tek kad se red promeni). Menja se **stalni raspored**; jednokratno „danas ne radimo" ostaje u panelu zaposlenog (zatvaranje smene), i to piše ispod tabele da se ne traži na pogrešnom mestu.
-Upozorenje kad nijedan dan nije radni: `RadnoVremeService.jeOtvorenoSada()` u tom slučaju vraća **`true`** (nema aktivnih intervala → „otvoreno"), pa bi lokal primao porudžbine 0–24. Blokira se i čuvanje kad su početak i kraj isti. Kraj pre početka je dozvoljen i označen kao „preko ponoći" — servis to podržava.
+Upozorenje kad nijedan dan nije radni: `RadnoVremeService.jeOtvorenoSada()` je u tom slučaju vraćao **`true`** (nema aktivnih intervala → „otvoreno"), pa bi lokal primao porudžbine 0–24. Od 2026-12-10 vraća `false` (lokal zatvoren), a upozorenje to i kaže. Blokira se i čuvanje kad su početak i kraj isti. Kraj pre početka je dozvoljen i označen kao „preko ponoći" — servis to podržava.
 `AdminZaposleni.tsx`: lista onih koji imaju ADMIN/ZAPOSLENI, prebacivanje uloge i „ukloni pristup" (vraća na `KORISNIK`, ne briše nalog). Pristup se daje **postojećem nalogu preko e-maila** (`GET /api/korisnici/search`) jer backend nema kreiranje naloga sa ulogom — čovek se prvo registruje kao gost. Zaključano: sebi se uloga ne dira (zaključao bi se van panela) i poslednji ADMIN ne može da ostane bez uloge.
 Stilovi su iz `AdminMeni.module.css` preseljeni u zajednički `Admin.module.css` — sekcija je od faze 2 više od jedne, pa je tabela/dugme/modal jedno mesto istine.
 
 **✅ Faza 3 — KORISNICI.** Prva faza koja je tražila i backend: ni ispravka bodova ni blokiranje nisu postojali.
-`AdminKorisnici.tsx`: svi nalozi, pretraga po imenu i e-mailu, filter „samo gosti", bodovi i nivo, blokiranje. Ispravka bodova ide kroz modal koji šalje **promenu, ne novo stanje** — dva istovremena dodavanja se tako sabiraju umesto da drugo pregazi prvo.
+`AdminKorisnici.tsx`: svi nalozi, pretraga po imenu i e-mailu, filter „samo gosti", bodovi i nivo, blokiranje. Ispravka bodova ide kroz modal koji šalje **promenu, ne novo stanje**, pa ispravka napravljena nad zastarelim prikazom ne vraća stare bodove. Istovremene upise to **ne** štiti, vidi „Konkurentnost" u pregledu logike.
 Nivo prati bodove **u oba smera**: pravilo je izvučeno u `util/LoyaltyNivo.java` i koriste ga i dodela pri preuzimanju porudžbine i ručna ispravka, pa ne mogu da se raziđu. Ako se bodovi smanje ispod praga, nivo pada.
 Blokiranje (**V20**, kolona `blokiran`) važi **odmah, i za već izdate tokene**. `isEnabled()` sam nije dovoljan: `JwtAuthenticationFilter` ručno gradi authentication token, pa Spring ne proverava status naloga kao pri prijavi — provera je zato izričita u filteru. Bez toga bi blokiran korisnik radio do isteka JWT-a, dakle do 30 dana (isto ograničenje kao 0m). Dokazano privremenim MockMvc testom: isti token daje **200 pre blokade i 401 posle**.
 Zaključano: sebe ne možeš blokirati (panel bi ostao bez ulaza, otključavao bi se samo ručno u bazi). Odblokiranje nema to ograničenje.

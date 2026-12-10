@@ -258,7 +258,7 @@ class PorudzbinaServiceTest {
         return p;
     }
 
-    private StavkaPorudzbineDto stavkaSaDodacima(Long proizvodId, double kolicina, Long... dodatakIds) {
+    private StavkaPorudzbineDto stavkaSaDodacima(Long proizvodId, int kolicina, Long... dodatakIds) {
         StavkaPorudzbineDto s = new StavkaPorudzbineDto();
         s.setProizvodId(proizvodId);
         s.setKolicina(kolicina);
@@ -499,7 +499,7 @@ class PorudzbinaServiceTest {
         Porudzbina por = new Porudzbina();
         por.setId(10L);
         por.setKorisnik(k);
-        por.setStatus(StatusPorudzbine.U_PRIPREMI);
+        por.setStatus(StatusPorudzbine.NOVA);
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         when(porudzbinaRepo.findById(10L)).thenReturn(Optional.of(por));
@@ -552,6 +552,29 @@ class PorudzbinaServiceTest {
         por.setId(10L);
         por.setKorisnik(k);
         por.setStatus(StatusPorudzbine.SPREMNA);
+
+        when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
+        when(porudzbinaRepo.findById(10L)).thenReturn(Optional.of(por));
+
+        ResponseStatusException ex = assertThrows(
+                ResponseStatusException.class,
+                () -> porudzbinaService.cancelMyOrder(10L)
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(porudzbinaRepo, never()).save(any());
+    }
+
+    /** Prihvaćenu porudžbinu kupac više ne može da otkaže: palačinka je već na ringli. */
+    @Test
+    void testCancelMyOrderUPripremiBaca400() {
+        setupSecurityContext("korisnik@gmail.com");
+
+        Korisnik k = korisnik(1L, "korisnik@gmail.com");
+
+        Porudzbina por = new Porudzbina();
+        por.setId(10L);
+        por.setKorisnik(k);
+        por.setStatus(StatusPorudzbine.U_PRIPREMI);
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         when(porudzbinaRepo.findById(10L)).thenReturn(Optional.of(por));

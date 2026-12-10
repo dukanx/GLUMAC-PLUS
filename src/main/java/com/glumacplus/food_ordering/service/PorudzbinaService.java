@@ -466,12 +466,14 @@ public class PorudzbinaService {
     }
 
     /**
-     * Otkazuje porudžbinu trenutno prijavljenog korisnika. Moguće je otkazati
-     * samo sopstvenu porudžbinu koja još nije spremna (NOVA ili U_PRIPREMI).
+     * Otkazuje porudžbinu trenutno prijavljenog korisnika. Kupac može da otkaže
+     * samo sopstvenu porudžbinu koju lokal još nije prihvatio (NOVA). Kad je
+     * prihvaćena, palačinka je već na ringli, pa bi otkazivanje značilo baciti je;
+     * tada otkazuje samo zaposleni, posle dogovora sa kupcem.
      *
      * @param id identifikator porudžbine
      * @throws ResponseStatusException sa statusom 404 ako porudžbina ne postoji,
-     *         403 ako nije korisnikova, ili 400 ako nije u statusu NOVA/U_PRIPREMI
+     *         403 ako nije korisnikova, ili 400 ako nije u statusu NOVA
      */
     public void cancelMyOrder(Long id) {
         Korisnik korisnik = getCurrentUserEntity();
@@ -483,8 +485,9 @@ public class PorudzbinaService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Možete otkazati samo svoju porudžbinu");
         }
 
-        if (porudzbina.getStatus() != StatusPorudzbine.NOVA && porudzbina.getStatus() != StatusPorudzbine.U_PRIPREMI) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Porudžbina se može otkazati samo dok nije spremna");
+        if (porudzbina.getStatus() != StatusPorudzbine.NOVA) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Porudžbina je već u pripremi. Za otkazivanje se javi lokalu.");
         }
 
         porudzbina.setStatus(StatusPorudzbine.OTKAZANA);
@@ -554,8 +557,7 @@ public class PorudzbinaService {
                         "Dodatak '" + dodatak.getNaziv() + "' ne ide uz '" + osnovni.getNaziv() + "'.");
             }
 
-            double kolicina = dodatakDto.getKolicina() > 0 ? dodatakDto.getKolicina() : 1;
-            stavka.dodajDodatak(new StavkaDodatak(dodatak, kolicina, dodatak.getCena()));
+            stavka.dodajDodatak(new StavkaDodatak(dodatak, dodatakDto.getKolicina(), dodatak.getCena()));
         }
     }
 

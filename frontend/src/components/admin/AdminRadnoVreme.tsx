@@ -131,8 +131,8 @@ export default function AdminRadnoVreme() {
                 <>
                     {nijedanAktivan && (
                         <p className={styles.upozorenje}>
-                            Nijedan dan nije označen kao radni. Aplikacija tada <b>ne zna kad je zatvoreno</b> i
-                            prima porudžbine 0–24. Označi bar jedan dan, pa isključi ostale.
+                            Nijedan dan nije označen kao radni, pa je lokal <b>zatvoren svaki dan</b> i
+                            porudžbine se ne primaju dok ne označiš bar jedan dan.
                         </p>
                     )}
 

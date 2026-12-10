@@ -184,18 +184,16 @@ class RadnoVremeServiceTest {
     // SO: jeOtvorenoSada
 
     @Test
-    void testJeOtvorenoSadaBezAktivnogRadnogVremenaVracaTrue() {
+    void testJeOtvorenoSadaBezAktivnogRadnogVremenaVracaFalse() {
         when(repository.findByAktivno(true)).thenReturn(List.of());
 
-        assertTrue(radnoVremeService.jeOtvorenoSada());
+        assertFalse(radnoVremeService.jeOtvorenoSada());
     }
 
     @Test
     void testJeOtvorenoSadaUnutarIntervalaVracaTrue() {
         // Clock je četvrtak 10h; interval 08–22 pokriva ovo vreme.
-        RadnoVreme cetvrtak = radnoVreme(1L, DanUNedelji.CETVRTAK);
-        when(repository.findByAktivno(true)).thenReturn(List.of(cetvrtak));
-        when(repository.findByDanAndAktivno(DanUNedelji.CETVRTAK, true)).thenReturn(List.of(cetvrtak));
+        when(repository.findByAktivno(true)).thenReturn(List.of(radnoVreme(1L, DanUNedelji.CETVRTAK)));
 
         assertTrue(radnoVremeService.jeOtvorenoSada());
     }
@@ -205,8 +203,52 @@ class RadnoVremeServiceTest {
         // Clock je četvrtak 10h; interval 14–22 ne pokriva ovo vreme.
         RadnoVreme cetvrtak = new RadnoVreme(DanUNedelji.CETVRTAK, LocalTime.of(14, 0), LocalTime.of(22, 0), true);
         when(repository.findByAktivno(true)).thenReturn(List.of(cetvrtak));
-        when(repository.findByDanAndAktivno(DanUNedelji.CETVRTAK, true)).thenReturn(List.of(cetvrtak));
 
         assertFalse(radnoVremeService.jeOtvorenoSada());
+    }
+
+    @Test
+    void testJeOtvorenoSadaDrugiDanSeNeRacuna() {
+        // Četvrtak 10h, a radi samo sreda 08–22 (ne prelazi ponoć).
+        when(repository.findByAktivno(true)).thenReturn(List.of(radnoVreme(1L, DanUNedelji.SREDA)));
+
+        assertFalse(radnoVremeService.jeOtvorenoSada());
+    }
+
+    // Interval preko ponoći pripada danu u kom počinje.
+
+    /** Servis sa satom podešenim na zadati trenutak (UTC). */
+    private RadnoVremeService uTrenutku(String instant) {
+        return new RadnoVremeService(repository, Clock.fixed(Instant.parse(instant), ZoneId.of("UTC")));
+    }
+
+    @Test
+    void testPetakPrekoPonociRadiISubotomUJedanIakoSubotaNeRadi() {
+        // 2026-01-03 je subota. Petak 18–02, subota nije radni dan.
+        RadnoVreme petak = new RadnoVreme(DanUNedelji.PETAK, LocalTime.of(18, 0), LocalTime.of(2, 0), true);
+        when(repository.findByAktivno(true)).thenReturn(List.of(petak));
+
+        assertTrue(uTrenutku("2026-01-03T01:00:00Z").jeOtvorenoSada());
+        assertFalse(uTrenutku("2026-01-03T03:00:00Z").jeOtvorenoSada());
+    }
+
+    @Test
+    void testRepSubotnjegIntervalaNeOtvaraSubotuPosleNormalnogPetka() {
+        // Petak 10–22, subota 18–02. Subota u 01h je rep PETKA, a petak je zatvorio u 22h.
+        RadnoVreme petak = new RadnoVreme(DanUNedelji.PETAK, LocalTime.of(10, 0), LocalTime.of(22, 0), true);
+        RadnoVreme subota = new RadnoVreme(DanUNedelji.SUBOTA, LocalTime.of(18, 0), LocalTime.of(2, 0), true);
+        when(repository.findByAktivno(true)).thenReturn(List.of(petak, subota));
+
+        assertFalse(uTrenutku("2026-01-03T01:00:00Z").jeOtvorenoSada());
+        assertTrue(uTrenutku("2026-01-03T19:00:00Z").jeOtvorenoSada());
+    }
+
+    @Test
+    void testNedeljaPrekoPonociPrelaziUPonedeljak() {
+        // 2026-01-05 je ponedeljak; prelaz nedelja → ponedeljak (DayOfWeek.minus kruži).
+        RadnoVreme nedelja = new RadnoVreme(DanUNedelji.NEDELJA, LocalTime.of(20, 0), LocalTime.of(1, 30), true);
+        when(repository.findByAktivno(true)).thenReturn(List.of(nedelja));
+
+        assertTrue(uTrenutku("2026-01-05T01:00:00Z").jeOtvorenoSada());
     }
 }

@@ -171,7 +171,7 @@ public class OmiljenaPorudzbinaService {
 
             StavkaPorudzbineDto stavkaDto = new StavkaPorudzbineDto();
             stavkaDto.setProizvodId(stavka.getProizvod().getId());
-            stavkaDto.setKolicina(stavka.getKolicina());
+            stavkaDto.setKolicina((int) stavka.getKolicina());
 
             List<StavkaDodatakDto> dodaciDto = new ArrayList<>();
             for (OmiljenaStavkaDodatak dodatak : stavka.getDodaci()) {
@@ -181,7 +181,7 @@ public class OmiljenaPorudzbinaService {
                 }
                 StavkaDodatakDto dodatakDto = new StavkaDodatakDto();
                 dodatakDto.setProizvodId(dodatak.getProizvod().getId());
-                dodatakDto.setKolicina(dodatak.getKolicina());
+                dodatakDto.setKolicina((int) dodatak.getKolicina());
                 dodaciDto.add(dodatakDto);
             }
 

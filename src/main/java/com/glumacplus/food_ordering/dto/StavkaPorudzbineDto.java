@@ -1,8 +1,9 @@
 package com.glumacplus.food_ordering.dto;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,8 +13,15 @@ public class StavkaPorudzbineDto {
     @NotNull(message = "Proizvod je obavezan")
     private Long proizvodId;
 
-    @Positive(message = "Količina mora biti pozitivna")
-    private double kolicina;
+    /**
+     * Ceo broj komada. Ranije je bio {@code double} sa samo {@code @Positive},
+     * pa je API primao i 0.01 palačinke (za par dinara) i milion komada.
+     * Razlomak se odbija već pri čitanju JSON-a (vidi
+     * {@code spring.jackson.deserialization.accept-float-as-int}).
+     */
+    @Min(value = 1, message = "Količina mora biti bar 1")
+    @Max(value = 50, message = "Količina može biti najviše 50")
+    private int kolicina;
 
     /** Opcioni dodaci uz ovu stavku (prazno ako ih nema). */
     @Valid
@@ -22,8 +30,8 @@ public class StavkaPorudzbineDto {
 
     public Long getProizvodId() { return proizvodId; }
     public void setProizvodId(Long proizvodId) { this.proizvodId = proizvodId; }
-    public double getKolicina() { return kolicina; }
-    public void setKolicina(double kolicina) { this.kolicina = kolicina; }
+    public int getKolicina() { return kolicina; }
+    public void setKolicina(int kolicina) { this.kolicina = kolicina; }
     public List<StavkaDodatakDto> getDodaci() { return dodaci; }
     public void setDodaci(List<StavkaDodatakDto> dodaci) { this.dodaci = dodaci == null ? new ArrayList<>() : dodaci; }
 }
