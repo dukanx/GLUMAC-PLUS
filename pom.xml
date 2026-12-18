@@ -27,6 +27,11 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
+		<!-- Spring Boot 3.5.6 donosi Testcontainers 1.21.3, koji ne radi sa Dockerom 29
+		     (na GitHub Actions mašinama i u novom Docker Desktopu): javlja
+		     "client version 1.32 is too old". 1.21.4 to ispravlja. Kad Spring Boot
+		     pređe na noviju verziju, ovaj red može da se obriše. -->
+		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>
 	<dependencies>
 		<dependency>
