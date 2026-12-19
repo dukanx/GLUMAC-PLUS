@@ -3,6 +3,7 @@ package com.glumacplus.food_ordering.config;
 import com.glumacplus.food_ordering.security.CustomUserDetailsService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -84,6 +85,21 @@ public class SecurityConfig {
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /**
+     * Isključuje automatsku registraciju JWT filtera u Tomcatu.
+     *
+     * <p>Spring Boot svaki bean tipa {@code Filter} sam doda u Tomcat. JWT filter
+     * je već u security lancu ({@code addFilterBefore} gore), pa bi bio registrovan
+     * dvaput. Ostali filteri, npr. {@link RateLimitFilter}, nisu u lancu i njima
+     * ta registracija treba.</p>
+     */
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterSamoUSecurityLancu(JwtAuthenticationFilter filter) {
+        FilterRegistrationBean<JwtAuthenticationFilter> registracija = new FilterRegistrationBean<>(filter);
+        registracija.setEnabled(false);
+        return registracija;
     }
 
     /**

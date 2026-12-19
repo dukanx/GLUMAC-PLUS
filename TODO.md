@@ -3,6 +3,7 @@
 ## Backend — kritično
 
 **✅ 0. Zaštita od duplih porudžbina + `/api/porudzbine/aktivna` endpoint — URAĐENO**
+*Prevaziđeno 2026-12-19: sad su dozvoljene do 3 porudžbine u toku, a endpoint je `/aktivne`. Vidi „Konkurentnost nad porudžbinom". Tekst ispod je istorija.*
 `PorudzbinaService.create()` ima proveru `existsByKorisnik_IdAndStatusIn` i baca 409 sa dogovorenom porukom; `GET /api/porudzbine/aktivna` postoji i `AktivnaPorudzbinaContext` ga koristi. Originalni opis ispod.
 ~~Trenutno `PorudzbinaService.create()` nema validaciju — korisnik može spamovati POST-ove i napraviti N istovremenih porudžbina u `U_PRIPREMI`. Takođe ne postoji način da frontend nakon refresha potvrdi da li je porudžbina iz `localStorage` još uvek aktivna.
 
@@ -71,8 +72,9 @@ Sada postoji jedan JWT koji i autentifikuje i drži sesiju, sa rokom od 30 dana 
 Fix: razdvojiti na kratak access token (~15 min, ide uz svaki zahtev) i dug refresh token (30 dana, čuva se u bazi, šalje se samo na `POST /api/auth/refresh`). Pošto refresh živi u bazi, može da se obriše — time se dobija opoziv. Potrebno: tabela `refresh_token(token PK, korisnik_id, istice, opozvan)`, endpoint za obnovu, rotacija pri svakoj upotrebi (da ukraden refresh ne radi paralelno sa pravim), i na frontendu presretanje 401 u `apiFetch` koje tiho obnovi token i ponovi pali zahtev umesto da odjavi.
 Kad se ovo uradi, auto-logout iz `apiFetch` postaje krajnji slučaj (kad i refresh padne), a ne prva reakcija na 401.
 
-**🟢 0l. Prava idempotentnost pri kreiranju porudžbine (`Idempotency-Key`) — NIJE HITNO**
-Ono što danas postoji NIJE idempotentnost, nego poslovno pravilo „jedan aktivan nalog po korisniku": `PorudzbinaService.create()` proverava `existsByKorisnik_IdAndStatusIn` i baca 409. To pokriva glavni slučaj (dupli klik), ali ne i ovaj: prvi zahtev **uspe a odgovor se izgubi** (mreža pukne, tablet ispadne sa wifija). Klijent ponovi, dobije 409, kupac vidi grešku iako porudžbina postoji.
+**✅ 0l. Prava idempotentnost pri kreiranju porudžbine (`Idempotency-Key`) — URAĐENO 2026-12-19**
+Urađeno kao kolona na `porudzbine`, ne kao zasebna tabela, pa nema ni čišćenja (vidi „Konkurentnost nad porudžbinom"). Opis problema pre izmene:
+Ono što je postojalo NIJE idempotentnost, nego poslovno pravilo „jedan aktivan nalog po korisniku": `PorudzbinaService.create()` proverava `existsByKorisnik_IdAndStatusIn` i baca 409. To pokriva glavni slučaj (dupli klik), ali ne i ovaj: prvi zahtev **uspe a odgovor se izgubi** (mreža pukne, tablet ispadne sa wifija). Klijent ponovi, dobije 409, kupac vidi grešku iako porudžbina postoji.
 Prava idempotentnost: klijent šalje `Idempotency-Key` header (UUID po pokušaju naručivanja, isti kroz retry-jeve), server pamti ključ → id kreirane porudžbine i na ponovljeni zahtev vrati **istu** porudžbinu sa 200 umesto da baci 409. Tabela `idempotency_kljuc(kljuc PK, korisnik_id, porudzbina_id, kreirano)` uz čišćenje starijih od npr. 24h.
 Prioritet nizak dok je lokal na stabilnom wifiju i dok je jedan tablet — rizik je izgubljen odgovor, ne dupla porudžbina. Pominjano na časovima iz .NET-a kao standardni obrazac za POST koji menja stanje.
 
@@ -115,19 +117,32 @@ Isti obrazac je važio i za `/moje` (istorija kupca) i `findAllByStatus` — pok
 
 **🔲 Indeks `porudzbine(status, datum)`.** Po tome filtriraju analitika, sažetak smene i panel, a indeksa nema (postoje samo na `korisnik_id` i `tip_porudzbine`). Migracija: `CREATE INDEX IF NOT EXISTS idx_porudzbine_status_datum ON porudzbine(status, datum);`. Redosled kolona je bitan: prvo ona koja se poredi sa `=` (status), pa ona po opsegu (datum). Sa par stotina redova Postgres će svejedno čitati celu tabelu, jer je to jeftinije; indeks počinje da vredi kad porudžbine narastu. Proveriti sa `EXPLAIN ANALYZE` pre i posle.
 
-**🔲 Konkurentnost.** Jedan lokal i jedan ekran ne znače da nema istovremenih zahteva. Dupli dodir na tabletu, ponovno slanje na sporoj mreži (merili smo 250–800 ms po putovanju do baze) ili kupac i zaposleni u istoj sekundi (kupac otkazuje, zaposleni prihvata) daju dva zahteva koja se preklope.
-- **Status porudžbine:** `@Version` na `Porudzbina` (optimistic locking), konflikt postaje 409. Pokriva i dvostruko „Preuzeto": oba zahteva danas pročitaju iste stare bodove i oba upišu isti zbir, pa se bodovi slučajno dodele jednom, ali kupac dobije dve notifikacije.
-- **Bodovi (ili pečati u novom loyalty-ju):** atomični `UPDATE ... set broj = broj + :n`, ne čitanje pa upis u Javi. Napomena: ranije je ovde pisalo da slanje promene umesto stanja sprečava gaženje kod istovremenih ispravki. Ne sprečava: `promeniBodove` čita, sabira u Javi i upisuje. Ako se u istom trenutku porudžbina preuzme, jedan od dva upisa pregazi drugi i bodovi se izgube (izgubljeni upis, *lost update*).
-- **Više aktivnih porudžbina po kupcu:** dozvoliti (npr. naknadno piće), do 3 istovremeno, i prikazati sve u praćenju. Protiv slučajnih duplikata (isti klik poslat dvaput) ide idempotency key: frontend pravi UUID po kliku na „Naruči", backend ga čuva pod jedinstvenim indeksom i za ponovljeni ključ vraća već napravljenu porudžbinu.
+**✅ Konkurentnost nad porudžbinom (2026-12-19, V22).** Jedan lokal i jedan ekran ne znače da nema istovremenih zahteva: dupli dodir na tabletu, ponovno slanje na sporoj mreži, ili kupac otkazuje u istoj sekundi kad zaposleni prihvata.
+- **Status:** `@Version` na `Porudzbina`. Ko zakasni dobija 409 i ništa od njegove transakcije nije upisano, pa nema duplih bodova ni notifikacija. Panel na svaku grešku već povlači tačno stanje.
+- **Do 3 porudžbine u toku po kupcu** (`MAX_AKTIVNIH`), umesto jedne. Brojanje i upis su pod bravom na redu korisnika (`KorisnikRepository.zakljucaj`, `SELECT ... FOR UPDATE`), inače svi istovremeni zahtevi vide isti broj i svi prođu.
+- **Idempotency key:** frontend (`utils/kljucZahteva.ts`) šalje UUID u zaglavlju `Idempotency-Key`, i iz korpe i iz omiljenih. Ponovljen ključ vraća istu porudžbinu. Jedinstveni indeks `(korisnik_id, kljuc_zahteva)` je poslednja odbrana u bazi. Ovo zatvara i stavku 0l.
+- **Praćenje:** `GET /api/porudzbine/aktivna` je zamenjen sa `/aktivne` (lista). Floating dugme više ne krije punu korpu dok traje porudžbina, inače na telefonu druga ne bi mogla da se naruči.
+- **Dokazano** u `PorudzbinaKonkurentnostTest` (8 niti, HTTP, Postgres iz Testcontainersa). Bez brave prolazi svih 8 porudžbina umesto 3; bez `@Version` osam „Preuzeto" daje 8 notifikacija umesto jedne.
 
-**🔲 Ograničenje pokušaja prijave.** `POST /api/auth/login` nema nikakvo ograničenje, pa se lozinka može pogađati bez kraja. Radi se pred deploy, jer zavisi od toga da li je ispred aplikacije proxy: ako jeste, IP klijenta stiže u `X-Forwarded-For`, a ne kao adresa veze, i limiter mora da zna kome da veruje.
+**🔲 Izgubljen upis kod bodova.** `promeniBodove` i dalje čita, sabira u Javi i upisuje, pa ručna ispravka i preuzimanje u istom trenutku mogu da pregaze jedno drugo. Ne popravlja se na bodovima jer ih zamenjuje pečat-kartica; pečati odmah idu kao atomični `UPDATE ... set broj = broj + 1` ili red po pečatu.
+
+**✅ Ograničenje pokušaja prijave** (PR #4): `RateLimitFilter` po IP adresi i `NeuspesnePrijave` po nalogu. Pred deploy ostaje da se podesi `app.rate-limit.ip-zaglavlje` ako je ispred aplikacije proxy.
+
+**🟡 Sitnice iz učenja (tema 1, 2026-12-19).**
+- ✅ `JwtAuthenticationFilter` je bio registrovan **dvaput** (u Tomcatu kao `@Component` i u security lancu). Sad je u Tomcatu ugašen preko `FilterRegistrationBean`; test to proverava. `RateLimitFilter` nije u lancu, pa njemu ta registracija treba.
+- ✅ `GlobalExceptionHandler.handleGeneric` sad loguje ceo izuzetak kroz SLF4J, sa stack trace-om.
+- 🔲 Hvatač `AuthenticationException` u `GlobalExceptionHandler` praktično ništa ne pogađa: 401 bez tokena vraća `SecurityConfig` (filter, pre DispatcherServleta), a prijava sama hvata `BadCredentialsException`.
+- 🔲 Ko nikad nije bio prijavljen, na 401 dobija „Sesija je istekla", što za njega nije tačno.
+- 🔲 Backend dozvoljava kupcu da otkaže NOVU porudžbinu (`POST /{id}/otkazi`), ali dugmeta nigde nema, a Porudžbine pišu „otkazivanje je moguće samo na kasi". Dodati dugme ili skloniti endpoint.
 
 **🔲 Loyalty: pečat-kartica (dogovoreno 2026-12-10).** Zamenjuje nivoe i bodove; pre launcha, dok ima 8 naloga.
-- **Pečat po porudžbini**, ne po palačinci (sto od četvoro inače skupi 4 pečata odjednom). Minimalan iznos računa tek treba odrediti.
+- **5 pečata, šesta palačinka gratis**, uz gornju granicu cene (visina granice tek treba da se odredi).
+- **Pečat po porudžbini**, ne po palačinci (sto od četvoro inače skupi 4 pečata odjednom). Minimalan iznos računa: 300 ili više, tačan broj još nije odlučen.
 - **Plaća se uvek za šankom**, pa QR od 60 sekundi na ekranu zaposlenog radi: kupac skenira na šanku, pečat se upiše dok stoji tu i vidi ga.
 - **Gost preko broja telefona, bez registracije** (ne žele svi nalog). Nalog ostaje kao opcija; broj telefona spaja oba.
 - **Wolt i Glovo ne daju pečate.** Svoje dostave nemamo, pa pečat važi za preuzimanje preko našeg sajta i za šank. To gura goste ka kanalu bez provizije.
-- **Otvoreno: potvrda pri iskorišćavanju nagrade.** Upisati pečat na pogrešan broj je bezopasno, ali iskoristiti tuđu besplatnu palačinku samo kucanjem tuđeg broja ne sme. Predlog: kartica se veže za uređaj na kom je prvi put potvrđena (tajni token u pregledaču), a SMS kod samo pri prelasku na novi telefon.
+- **Nagrada se troši samo sa uređaja na kom je kartica** (tajni token u pregledaču), da neko ne potroši tuđu palačinku kucanjem tuđeg broja. Prelazak na novi telefon se za sad **ne pravi**, retko se dešava.
+- **Postojeći bodovi se ne prenose**, svi nalozi su test nalozi.
 - Promo kodovi tek posle launcha, uz pravilo jedna pogodnost po porudžbini.
 
 ---
@@ -350,8 +365,8 @@ Dodaci su `Proizvod` sa `tip = "dodaci"` (već postoje u bazi), samo se sada vez
 ## Scalability & Reliability
 
 1. Dodati paginaciju, sortiranje i filtriranje za endpointe `omiljene-porudzbine` (Page response umesto List).
-2. Uvesti optimistic locking (`@Version`) na `Porudzbina` i `Korisnik` + mapiranje konflikata na `409 Conflict`.
-3. Uvesti idempotency key za `POST /api/porudzbine` i endpoint za ponavljanje porudzbine.
+2. ~~Uvesti optimistic locking (`@Version`) na `Porudzbina` + mapiranje konflikata na `409 Conflict`.~~ Urađeno (V22).
+3. ~~Uvesti idempotency key za `POST /api/porudzbine` i endpoint za ponavljanje porudzbine.~~ Urađeno (V22).
 4. Uvesti asinhrone notifikacije preko message queue sistema (RabbitMQ/Kafka) sa retry i dead-letter mehanizmom.
 5. Primeniti outbox pattern za pouzdano slanje dogadjaja ka spoljnim servisima (SMS/email/event bus).
 6. Dodati observability: trace/span korelaciju, metrike i strukturisane logove.

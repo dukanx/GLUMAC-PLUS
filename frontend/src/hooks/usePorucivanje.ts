@@ -7,6 +7,7 @@ import type { TipPorudzbine } from '../types/porudzbina';
 import { cenaSaPopustom, iznosPopusta } from '../utils/korpa';
 import * as porudzbineApi from '../api/porudzbine';
 import { ApiError } from '../api/client';
+import { kljucZa, potrosiKljuc } from '../utils/kljucZahteva';
 
 /** Koliko stoji poruka „Porudžbina poslata!" pre nego što se otvori praćenje. */
 const TRAJANJE_POTVRDE_MS = 2000;
@@ -51,7 +52,7 @@ export function usePorucivanje({ zatvori }: Opcije = {}) {
         setGreska('');
         setPorucivanjeUToku(true);
         try {
-            const nova = await porudzbineApi.kreiraj({
+            const zahtev = {
                 tipPorudzbine,
                 napomena: napomena.trim() || null,
                 stavke: korpa.map(i => ({
@@ -62,7 +63,9 @@ export function usePorucivanje({ zatvori }: Opcije = {}) {
                         kolicina: d.kolicina,
                     })),
                 })),
-            });
+            };
+            const nova = await porudzbineApi.kreiraj(zahtev, kljucZa(zahtev));
+            potrosiKljuc();
             const novaPorudzbinaId: number | null = nova?.porudzbinaId ?? null;
             isprazni();
             setNapomena('');

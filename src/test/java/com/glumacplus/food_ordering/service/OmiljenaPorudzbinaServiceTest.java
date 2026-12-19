@@ -244,12 +244,12 @@ class OmiljenaPorudzbinaServiceTest {
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(korisnik));
         when(omiljenaPorudzbinaRepo.findByIdAndKorisnik_Id(7L, 1L)).thenReturn(Optional.of(omiljena));
-        when(porudzbinaService.create(any(PorudzbinaDto.class))).thenReturn(new PorudzbinaViewDto());
+        when(porudzbinaService.create(any(PorudzbinaDto.class), any())).thenReturn(new PorudzbinaViewDto());
 
         omiljenaPorudzbinaService.repeatMyFavorite(7L, TipPorudzbine.ZA_PONETI, null);
 
         ArgumentCaptor<PorudzbinaDto> captor = ArgumentCaptor.forClass(PorudzbinaDto.class);
-        verify(porudzbinaService).create(captor.capture());
+        verify(porudzbinaService).create(captor.capture(), any());
         StavkaPorudzbineDto poslata = captor.getValue().getStavke().getFirst();
 
         assertEquals(1L, poslata.getProizvodId());
@@ -291,15 +291,15 @@ class OmiljenaPorudzbinaServiceTest {
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(korisnik));
         when(omiljenaPorudzbinaRepo.findByIdAndKorisnik_Id(7L, 1L)).thenReturn(Optional.of(omiljena));
-        when(porudzbinaService.create(any(PorudzbinaDto.class))).thenReturn(new PorudzbinaViewDto());
+        when(porudzbinaService.create(any(PorudzbinaDto.class), any())).thenReturn(new PorudzbinaViewDto());
 
         PonoviOmiljenuViewDto rezultat =
-                omiljenaPorudzbinaService.repeatMyFavorite(7L, TipPorudzbine.ZA_PONETI, null, true);
+                omiljenaPorudzbinaService.repeatMyFavorite(7L, TipPorudzbine.ZA_PONETI, null, true, null);
 
         assertEquals(List.of("Ananas"), rezultat.getPreskoceno());
 
         ArgumentCaptor<PorudzbinaDto> captor = ArgumentCaptor.forClass(PorudzbinaDto.class);
-        verify(porudzbinaService).create(captor.capture());
+        verify(porudzbinaService).create(captor.capture(), any());
         StavkaPorudzbineDto poslata = captor.getValue().getStavke().getFirst();
 
         assertEquals(1, poslata.getDodaci().size());
@@ -332,10 +332,10 @@ class OmiljenaPorudzbinaServiceTest {
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> omiljenaPorudzbinaService.repeatMyFavorite(7L, TipPorudzbine.ZA_PONETI, null, true)
+                () -> omiljenaPorudzbinaService.repeatMyFavorite(7L, TipPorudzbine.ZA_PONETI, null, true, null)
         );
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        verify(porudzbinaService, never()).create(any());
+        verify(porudzbinaService, never()).create(any(), any());
     }
 
     @Test

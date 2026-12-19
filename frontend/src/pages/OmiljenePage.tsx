@@ -12,6 +12,7 @@ import * as omiljeneApi from '../api/omiljene';
 import type { Omiljena } from '../api/omiljene';
 import * as proizvodiApi from '../api/proizvodi';
 import { ApiError } from '../api/client';
+import { kljucZa, potrosiKljuc } from '../utils/kljucZahteva';
 import styles from './OmiljenePage.module.css';
 
 // Boje čioda po redosledu (rust · zelena · žuta), pa ciklično.
@@ -48,8 +49,10 @@ function PonoviModal({ omiljena, popust, ukupno, sazetak, nedostupni, onZatvori,
             // Preskakanje tražimo samo kad je kupac video šta fali i potvrdio.
             // Ako se dostupnost promeni u međuvremenu, server vrati grešku
             // sa nazivom — bolje nego da tiho izbaci nešto bez pitanja.
-            const data = await omiljeneApi.ponovi(
-                omiljena.id, tip, napomena, nedostupni.length > 0);
+            const bezNedostupnih = nedostupni.length > 0;
+            const kljuc = kljucZa({ omiljena: omiljena.id, tip, napomena, bezNedostupnih });
+            const data = await omiljeneApi.ponovi(omiljena.id, kljuc, tip, napomena, bezNedostupnih);
+            potrosiKljuc();
             onUspeh(data?.porudzbina?.porudzbinaId ?? null, data?.preskoceno ?? []);
         } catch (e) {
             setGreska(e instanceof ApiError

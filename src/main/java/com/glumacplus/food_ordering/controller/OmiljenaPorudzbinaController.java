@@ -10,6 +10,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/omiljene-porudzbine")
@@ -45,10 +46,11 @@ public class OmiljenaPorudzbinaController {
             @PathVariable Long omiljenaPorudzbinaId,
             @RequestParam(required = false) TipPorudzbine tipPorudzbine,
             @RequestParam(required = false) String napomena,
-            @RequestParam(defaultValue = "false") boolean preskociNedostupno
+            @RequestParam(defaultValue = "false") boolean preskociNedostupno,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID kljucZahteva
     ) {
-        return ResponseEntity.ok(
-                service.repeatMyFavorite(omiljenaPorudzbinaId, tipPorudzbine, napomena, preskociNedostupno));
+        return ResponseEntity.ok(service.repeatMyFavorite(
+                omiljenaPorudzbinaId, tipPorudzbine, napomena, preskociNedostupno, kljucZahteva));
     }
 
     @DeleteMapping("/{omiljenaPorudzbinaId}")

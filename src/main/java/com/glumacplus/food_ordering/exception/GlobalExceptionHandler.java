@@ -1,6 +1,9 @@
 package com.glumacplus.food_ordering.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -20,6 +23,8 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // 1. ResponseStatusException  (bacaju servisi: NOT_FOUND, BAD_REQUEST...)
     @ExceptionHandler(ResponseStatusException.class)
@@ -110,14 +115,30 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error);
     }
 
+    /**
+     * Dva zahteva su istovremeno menjala isti red, a ovaj je zakasnio ({@code @Version}).
+     * Ništa od njegove transakcije nije upisano, pa klijent treba da osveži prikaz.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleIstovremenaIzmena(
+            OptimisticLockingFailureException ex,
+            HttpServletRequest request) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(HttpStatus.CONFLICT.value(),
+                        "Neko je ovo upravo promenio. Osveži prikaz i pokušaj ponovo.",
+                        request.getRequestURI()));
+    }
+
     // 5. Sve ostale neočekivane greške
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleGeneric(
             Exception ex,
             HttpServletRequest request) {
 
-        // Loguj za debugging — u produkciji razmisli o SLF4J loggeru
-        System.err.println("[GlobalExceptionHandler] Neočekivana greška: " + ex.getMessage());
+        // Ceo izuzetak kao poslednji argument, ne ex.getMessage(): samo tako se
+        // u log upiše i stack trace, pa se vidi gde je puklo.
+        log.error("Neočekivana greška na {} {}", request.getMethod(), request.getRequestURI(), ex);
 
         ApiError error = new ApiError(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),

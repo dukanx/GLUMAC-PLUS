@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
@@ -286,12 +286,87 @@ function Priznanica({ p, popust, onPoruciPonovo, onSacuvaj, sacuvana }: {
     );
 }
 
+/* ─── Porudžbina u toku ──────────────────────────────────── */
+
+function AktivnaNarudzbenica({ p, preostaloMin, onOtvori }: {
+    p: Porudzbina;
+    preostaloMin: number | null;
+    onOtvori: () => void;
+}) {
+    const korak = korakIndex(p.status);
+
+    return (
+        <motion.div
+            className={styles.aktivna}
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            onClick={onOtvori}
+            style={{ cursor: 'pointer' }}
+        >
+            <span className={styles.aktivnaStiker}>
+                {p.status === 'SPREMNA' ? 'spremna — dođi po nju!'
+                    : p.status === 'U_PRIPREMI' ? 'upravo se sprema'
+                        : 'čekamo potvrdu kuhinje'}
+            </span>
+            <div className={styles.aktivnaGlava}>
+                <div className={styles.aktivnaLevo}>
+                    <span className={styles.tacka} />
+                    <span className={styles.aktivnaId}>Porudžbina #{p.porudzbinaId}</span>
+                    {p.tipPorudzbine && (
+                        <span className={styles.tipB}>{tipLabela(p.tipPorudzbine)}</span>
+                    )}
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                    <span className={styles.minBig}>
+                        {p.status === 'SPREMNA' ? 'sad!'
+                            : preostaloMin !== null && preostaloMin > 0 ? `~${preostaloMin} min` : 'uskoro'}
+                    </span>
+                    <span className={styles.minNap}>do preuzimanja · osvežava se samo</span>
+                </div>
+            </div>
+
+            <div className={styles.koraci}>
+                <div className={styles.korakLinija} />
+                {KORACI.map((labela, i) => {
+                    const proslo = i < korak;
+                    const aktivan = i === korak;
+                    return (
+                        <div key={labela} className={styles.korak}>
+                            <span className={
+                                proslo ? styles.tacProslo
+                                    : aktivan ? styles.tacAktivna
+                                        : styles.tacBuduca
+                            }>
+                                {proslo ? '✓' : aktivan && i === 1 ? <Klose size={17} strokeWidth={2.4} /> : ''}
+                            </span>
+                            <span className={
+                                aktivan ? styles.korakLblAktivna
+                                    : proslo ? styles.korakLbl
+                                        : styles.korakLblBuduca
+                            }>
+                                {labela}
+                            </span>
+                        </div>
+                    );
+                })}
+            </div>
+
+            <div className={styles.aktivnaDno}>
+                <span className={styles.aktivnaStavke}>
+                    {sazetakStavki(p)} · <b>{p.ukupanIznos.toLocaleString('sr-RS')} RSD</b>
+                </span>
+                <span className={styles.aktivnaNapomena}>otkazivanje je moguće samo na kasi</span>
+            </div>
+        </motion.div>
+    );
+}
+
 /* ─── Glavni page ────────────────────────────────────────── */
 
 export default function IstorijaPage() {
     const { korisnik, token } = useAuth();
     const { korpa, dodaj, isprazni, otvoriDrawer, postaviPorukuKorpe } = useCart();
-    const { aktivnaId, preostaloMin, otvoriPracenje } = useAktivnaPorudzbina();
+    const { pracene, otvoriPracenje } = useAktivnaPorudzbina();
 
     const [porudzbine, setPorudzbine] = useState<Porudzbina[]>([]);
     const [proizvodiPoNazivu, setProizvodiPoNazivu] = useState<Map<string, Proizvod>>(new Map());
@@ -400,23 +475,16 @@ export default function IstorijaPage() {
     };
 
 
-    // Aktivna porudžbina (NOVA/U_PRIPREMI/SPREMNA) — velika narudžbenica na vrhu.
-    const aktivna = useMemo(
-        () => porudzbine.find(p => p.status === 'NOVA' || p.status === 'U_PRIPREMI' || p.status === 'SPREMNA') ?? null,
-        [porudzbine]
-    );
-    const istorija = aktivna
-        ? porudzbine.filter(p => p.porudzbinaId !== aktivna.porudzbinaId)
-        : porudzbine;
+    // Porudžbine u toku (NOVA/U_PRIPREMI/SPREMNA) — velike narudžbenice na vrhu.
+    // Kontekst ih osvežava na par sekundi, a lista sa ove strane stoji od učitavanja,
+    // pa se uzima svežija verzija gde postoji.
+    const osvezene = porudzbine.map(p => pracene.find(x => x.porudzbinaId === p.porudzbinaId) ?? p);
+    const uToku = (p: Porudzbina) => p.status === 'NOVA' || p.status === 'U_PRIPREMI' || p.status === 'SPREMNA';
+    const aktivne = osvezene.filter(uToku);
+    const istorija = osvezene.filter(p => !uToku(p));
 
     // PrivateRoute garantuje login
     if (!korisnik || !token) return null;
-
-    // Minuti za aktivnu — iz konteksta ako je to porudžbina koju floating dugme prati
-    const aktivniMin = aktivna && aktivna.porudzbinaId === aktivnaId
-        ? preostaloMin
-        : (aktivna?.procenjenoVreme ?? null);
-    const aktivniKorak = aktivna ? korakIndex(aktivna.status) : 0;
 
     return (
         <div className={styles.stranica}>
@@ -452,71 +520,16 @@ export default function IstorijaPage() {
                     </div>
                 )}
 
-                {/* Aktivna narudžbenica */}
-                {!loading && aktivna && (
-                    <motion.div
-                        className={styles.aktivna}
-                        initial={{ opacity: 0, y: 16 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        onClick={() => otvoriPracenje()}
-                        style={{ cursor: 'pointer' }}
-                    >
-                        <span className={styles.aktivnaStiker}>
-                            {aktivna.status === 'SPREMNA' ? 'spremna — dođi po nju!'
-                                : aktivna.status === 'U_PRIPREMI' ? 'upravo se sprema'
-                                    : 'čekamo potvrdu kuhinje'}
-                        </span>
-                        <div className={styles.aktivnaGlava}>
-                            <div className={styles.aktivnaLevo}>
-                                <span className={styles.tacka} />
-                                <span className={styles.aktivnaId}>Porudžbina #{aktivna.porudzbinaId}</span>
-                                {aktivna.tipPorudzbine && (
-                                    <span className={styles.tipB}>{tipLabela(aktivna.tipPorudzbine)}</span>
-                                )}
-                            </div>
-                            <div style={{ textAlign: 'right' }}>
-                                <span className={styles.minBig}>
-                                    {aktivna.status === 'SPREMNA' ? 'sad!'
-                                        : aktivniMin !== null && aktivniMin > 0 ? `~${aktivniMin} min` : 'uskoro'}
-                                </span>
-                                <span className={styles.minNap}>do preuzimanja · osvežava se samo</span>
-                            </div>
-                        </div>
-
-                        <div className={styles.koraci}>
-                            <div className={styles.korakLinija} />
-                            {KORACI.map((labela, i) => {
-                                const proslo = i < aktivniKorak;
-                                const aktivan = i === aktivniKorak;
-                                return (
-                                    <div key={labela} className={styles.korak}>
-                                        <span className={
-                                            proslo ? styles.tacProslo
-                                                : aktivan ? styles.tacAktivna
-                                                    : styles.tacBuduca
-                                        }>
-                                            {proslo ? '✓' : aktivan && i === 1 ? <Klose size={17} strokeWidth={2.4} /> : ''}
-                                        </span>
-                                        <span className={
-                                            aktivan ? styles.korakLblAktivna
-                                                : proslo ? styles.korakLbl
-                                                    : styles.korakLblBuduca
-                                        }>
-                                            {labela}
-                                        </span>
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        <div className={styles.aktivnaDno}>
-                            <span className={styles.aktivnaStavke}>
-                                {sazetakStavki(aktivna)} · <b>{aktivna.ukupanIznos.toLocaleString('sr-RS')} RSD</b>
-                            </span>
-                            <span className={styles.aktivnaNapomena}>otkazivanje je moguće samo na kasi</span>
-                        </div>
-                    </motion.div>
-                )}
+                {/* Narudžbenice u toku */}
+                {!loading && aktivne.map(p => (
+                    <AktivnaNarudzbenica
+                        key={p.porudzbinaId}
+                        p={p}
+                        preostaloMin={pracene.find(x => x.porudzbinaId === p.porudzbinaId)?.preostaloMin
+                            ?? p.procenjenoVreme ?? null}
+                        onOtvori={() => otvoriPracenje(p.porudzbinaId)}
+                    />
+                ))}
 
                 {/* Prazno stanje */}
                 {!loading && !greska && porudzbine.length === 0 && (

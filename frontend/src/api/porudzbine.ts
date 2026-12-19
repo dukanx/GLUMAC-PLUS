@@ -27,10 +27,12 @@ export interface StranicaOdgovor<T> {
     totalElements: number;
 }
 
-export function kreiraj(zahtev: KreirajZahtev) {
+/** @param kljuc ključ pokušaja iz `utils/kljucZahteva`; isti ključ = ista porudžbina */
+export function kreiraj(zahtev: KreirajZahtev, kljuc: string) {
     return apiFetch<Porudzbina>('/api/porudzbine', {
         method: 'POST',
         body: zahtev,
+        zaglavlja: { 'Idempotency-Key': kljuc },
         auth: true,
     });
 }
@@ -46,10 +48,10 @@ export function getJedan(id: number) {
     return apiFetch<Porudzbina>(`/api/porudzbine/${id}`, { auth: true });
 }
 
-// Aktivna porudžbina ulogovanog kupca (backend vraća 204/undefined ako je nema).
+// Porudžbine u toku ulogovanog kupca (prazna lista ako ih nema).
 // Samo za ulogu KORISNIK — autoritativan izvor za floating dugme i praćenje.
-export function getAktivna() {
-    return apiFetch<Porudzbina | undefined>('/api/porudzbine/aktivna', { auth: true });
+export function getAktivne() {
+    return apiFetch<Porudzbina[]>('/api/porudzbine/aktivne', { auth: true });
 }
 
 export function otkazi(id: number) {

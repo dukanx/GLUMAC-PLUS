@@ -13,6 +13,8 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
  * {@code JpaSpecificationExecutor} je tu zbog pretrage istorije u admin panelu:
@@ -30,9 +32,12 @@ public interface PorudzbinaRepository extends JpaRepository<Porudzbina, Long>, J
     Page<Porudzbina> findByStatus(StatusPorudzbine status, Pageable pageable);
 
 
-    boolean existsByKorisnik_IdAndStatusIn(Long korisnikId, List<StatusPorudzbine> statusi);
+    long countByKorisnik_IdAndStatusIn(Long korisnikId, List<StatusPorudzbine> statusi);
 
-    java.util.Optional<Porudzbina> findFirstByKorisnik_IdAndStatusInOrderByIdDesc(Long korisnikId, List<StatusPorudzbine> statusi);
+    List<Porudzbina> findByKorisnik_IdAndStatusInOrderByIdAsc(Long korisnikId, List<StatusPorudzbine> statusi);
+
+    /** Porudžbina koju je kupac već napravio zahtevom sa ovim ključem, ako postoji. */
+    Optional<Porudzbina> findByKorisnik_IdAndKljucZahteva(Long korisnikId, UUID kljucZahteva);
 
     /**
      * Prihod i broj porudžbina u periodu, jednim upitom.

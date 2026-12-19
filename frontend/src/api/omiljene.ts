@@ -41,11 +41,13 @@ export function sacuvajIzPorudzbine(porudzbinaId: number, naziv: string) {
 }
 
 /**
+ * @param kljuc ključ pokušaja iz `utils/kljucZahteva`; isti ključ = ista porudžbina
  * @param preskociNedostupno kad je `true`, server izostavi stavke i dodatke kojih
  *        nema umesto da odbije celu porudžbinu; šalje se tek pošto kupac potvrdi.
  */
 export function ponovi(
     id: number,
+    kljuc: string,
     tipPorudzbine: string,
     napomena?: string,
     preskociNedostupno?: boolean,
@@ -53,6 +55,7 @@ export function ponovi(
     return apiFetch<PonoviOdgovor>(`/api/omiljene-porudzbine/${id}/ponovi`, {
         method: 'POST',
         auth: true,
+        zaglavlja: { 'Idempotency-Key': kljuc },
         query: {
             tipPorudzbine,
             napomena: napomena?.trim() || undefined,

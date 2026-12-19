@@ -9,6 +9,7 @@ import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Predstavlja porudžbinu koju korisnik kreira u sistemu.
@@ -28,6 +29,23 @@ public class Porudzbina {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /**
+     * Verzija reda za optimističko zaključavanje. Njom upravlja Hibernate: svaki
+     * UPDATE dobije uslov {@code where id = ? and verzija = ?} i uveća je za 1.
+     * Ako je porudžbinu u međuvremenu promenio drugi zahtev, uslov ne pogodi
+     * nijedan red i Hibernate baca izuzetak. Zato nema setera.
+     */
+    @Version
+    @Column(nullable = false)
+    private Long verzija;
+
+    /**
+     * Ključ zahteva kojim je porudžbina napravljena (zaglavlje
+     * {@code Idempotency-Key}), ili {@code null} ako ga klijent nije poslao.
+     */
+    @Column(name = "kljuc_zahteva", updatable = false)
+    private UUID kljucZahteva;
 
     /** Datum i vreme kreiranja porudžbine. */
     @Column(nullable = false)
@@ -141,6 +159,24 @@ public class Porudzbina {
      */
     public void setId(Long id) {
         this.id = id;
+    }
+
+    /**
+     * Vraća ključ zahteva kojim je porudžbina napravljena.
+     *
+     * @return ključ zahteva ili {@code null}
+     */
+    public UUID getKljucZahteva() {
+        return kljucZahteva;
+    }
+
+    /**
+     * Postavlja ključ zahteva kojim je porudžbina napravljena.
+     *
+     * @param kljucZahteva ključ zahteva; može biti {@code null}
+     */
+    public void setKljucZahteva(UUID kljucZahteva) {
+        this.kljucZahteva = kljucZahteva;
     }
 
     /**

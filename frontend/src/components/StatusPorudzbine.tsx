@@ -33,17 +33,19 @@ function gotovoOko(preostaloMin: number): string {
 }
 
 /**
- * Praćenje aktivne porudžbine — otvara se klikom na floating dugme:
+ * Praćenje porudžbina u toku (više njih se bira dugmićima na vrhu) — otvara se klikom na floating dugme:
  * popover iznad njega na desktopu, bottom sheet na mobilnom.
  * Ne vodi nigde — ostaješ na strani; minuti se osvežavaju sami.
  */
 export default function StatusPorudzbine() {
     const {
-        aktivnaId, porudzbina, preostaloMin,
-        pracenjeOtvoreno, zatvoriPracenje,
+        pracene, izabranaId,
+        pracenjeOtvoreno, otvoriPracenje, zatvoriPracenje,
     } = useAktivnaPorudzbina();
 
-    const prikazano = aktivnaId !== null && pracenjeOtvoreno;
+    const porudzbina = pracene.find(p => p.porudzbinaId === izabranaId) ?? null;
+    const preostaloMin = porudzbina?.preostaloMin ?? null;
+    const prikazano = izabranaId !== null && pracenjeOtvoreno;
     const status = porudzbina?.status;
     const otkazana = status === 'OTKAZANA';
     const preuzeta = status === 'REALIZOVANA';
@@ -77,8 +79,24 @@ export default function StatusPorudzbine() {
                         <div className={styles.rucka} />
                         <span className={styles.stiker}>{stikerTekst(status)}</span>
 
+                        {pracene.length > 1 && (
+                            <div className={styles.izbor} role="group" aria-label="Porudžbine u toku">
+                                {pracene.map(p => (
+                                    <button
+                                        key={p.porudzbinaId}
+                                        className={p.porudzbinaId === izabranaId ? styles.izborAktivan : styles.izborDugme}
+                                        aria-pressed={p.porudzbinaId === izabranaId}
+                                        onClick={() => otvoriPracenje(p.porudzbinaId)}
+                                    >
+                                        #{p.porudzbinaId}
+                                        {p.status === 'SPREMNA' && ' ✓'}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
                         <div className={styles.zaglavlje}>
-                            <span className={styles.naslov}>Porudžbina #{aktivnaId}</span>
+                            <span className={styles.naslov}>Porudžbina #{izabranaId}</span>
                             <div className={styles.vreme}>
                                 {preuzeta ? (
                                     <span className={styles.vremeMinZel}>✓</span>

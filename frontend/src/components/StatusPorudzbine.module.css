@@ -74,6 +74,35 @@
     transform: rotate(-2deg);
 }
 
+/* Izbor porudžbine kad ih je više u toku */
+.izbor {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 0 14px;
+}
+
+.izborDugme {
+    font-family: var(--font-hand);
+    font-weight: 700;
+    font-size: 20px;
+    letter-spacing: .03em;
+    min-height: 40px;
+    padding: 2px 14px 0;
+    border: 2px solid var(--ink20);
+    border-radius: 999px;
+    background: none;
+    color: var(--ink70);
+    cursor: pointer;
+}
+
+.izborAktivan {
+    composes: izborDugme;
+    border-color: var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+}
+
 .zaglavlje {
     display: flex;
     justify-content: space-between;

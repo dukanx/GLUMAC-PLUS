@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/porudzbine")
@@ -28,8 +29,11 @@ public class PorudzbinaController {
     }
 
     @PostMapping
-    public ResponseEntity<PorudzbinaViewDto> create(@RequestBody @Valid PorudzbinaDto dto){
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(dto));
+    public ResponseEntity<PorudzbinaViewDto> create(
+            @RequestBody @Valid PorudzbinaDto dto,
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID kljucZahteva
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(dto, kljucZahteva));
     }
 
     @GetMapping
@@ -82,12 +86,10 @@ public class PorudzbinaController {
         return ResponseEntity.ok(service.setEstimatedTime(id, procenjenoVreme));
     }
 
-    @GetMapping("/aktivna")
+    @GetMapping("/aktivne")
     @PreAuthorize("hasRole('KORISNIK')")
-    public ResponseEntity<PorudzbinaViewDto> getActiveOrder() {
-        return service.getActiveOrder()
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.noContent().build());
+    public ResponseEntity<List<PorudzbinaViewDto>> getActiveOrders() {
+        return ResponseEntity.ok(service.getActiveOrders());
     }
 
     @GetMapping("/moje")

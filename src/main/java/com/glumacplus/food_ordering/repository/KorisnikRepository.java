@@ -1,8 +1,12 @@
 package com.glumacplus.food_ordering.repository;
 
 import com.glumacplus.food_ordering.model.Korisnik;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.lang.NonNull;
 
 import java.util.List;
@@ -35,4 +39,18 @@ public interface KorisnikRepository extends JpaRepository<Korisnik, Long> {
     Optional<Korisnik> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    /**
+     * Zaključava red korisnika do kraja transakcije ({@code SELECT ... FOR UPDATE}).
+     *
+     * <p>Služi da se istovremeni zahtevi <em>istog</em> kupca poređaju jedan iza
+     * drugog: drugi na ovoj liniji čeka dok prvi ne završi transakciju. Zahtevi
+     * različitih kupaca se ne čekaju. Mora da se pozove unutar transakcije.</p>
+     *
+     * @param id identifikator korisnika
+     * @return zaključani korisnik
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select k from Korisnik k where k.id = :id")
+    Optional<Korisnik> zakljucaj(@Param("id") Long id);
 }

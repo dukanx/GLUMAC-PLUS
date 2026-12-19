@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -130,7 +131,7 @@ public class OmiljenaPorudzbinaService {
      *         ne pripada korisniku ili ne postoji, ili 400 ako nema stavke
      */
     public PorudzbinaViewDto repeatMyFavorite(Long omiljenaPorudzbinaId, TipPorudzbine tipPorudzbine, String napomena) {
-        return repeatMyFavorite(omiljenaPorudzbinaId, tipPorudzbine, napomena, false).getPorudzbina();
+        return repeatMyFavorite(omiljenaPorudzbinaId, tipPorudzbine, napomena, false, null).getPorudzbina();
     }
 
     /**
@@ -141,13 +142,15 @@ public class OmiljenaPorudzbinaService {
      * @param napomena napomena uz novu porudžbinu
      * @param preskociNedostupno ako je {@code true}, stavke i dodaci koji trenutno
      *        nisu dostupni se izostavljaju umesto da obore celu porudžbinu
+     * @param kljucZahteva ključ jednog pokušaja naručivanja, ili {@code null};
+     *        vidi {@link PorudzbinaService#create}
      * @return kreirana porudžbina uz nazive preskočenih stavki i dodataka
      * @throws ResponseStatusException sa statusom 404 ako omiljena porudžbina
      *         ne pripada korisniku ili ne postoji, 400 ako nema stavke, ili
      *         409 ako je preskakanjem ostala bez ijedne stavke
      */
     public PonoviOmiljenuViewDto repeatMyFavorite(
-            Long omiljenaPorudzbinaId, TipPorudzbine tipPorudzbine, String napomena, boolean preskociNedostupno) {
+            Long omiljenaPorudzbinaId, TipPorudzbine tipPorudzbine, String napomena, boolean preskociNedostupno, UUID kljucZahteva) {
         Korisnik korisnik = getCurrentUserEntity();
         OmiljenaPorudzbina omiljenaPorudzbina = omiljenaPorudzbinaRepo.findByIdAndKorisnik_Id(omiljenaPorudzbinaId, korisnik.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Omiljena porudžbina nije pronađena"));
@@ -195,7 +198,7 @@ public class OmiljenaPorudzbinaService {
         }
 
         dto.setStavke(stavkeDto);
-        return new PonoviOmiljenuViewDto(porudzbinaService.create(dto), preskoceno);
+        return new PonoviOmiljenuViewDto(porudzbinaService.create(dto, kljucZahteva), preskoceno);
     }
 
     /**

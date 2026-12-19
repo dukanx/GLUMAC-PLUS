@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -100,11 +101,11 @@ class PorudzbinaServiceTest {
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         mockRestoranOtvoren();
-        when(porudzbinaRepo.existsByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(false);
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(2L);
         when(proizvodRepo.findById(1L)).thenReturn(Optional.of(p));
         when(porudzbinaRepo.save(any(Porudzbina.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        PorudzbinaViewDto result = porudzbinaService.create(dto);
+        PorudzbinaViewDto result = porudzbinaService.create(dto, null);
 
 
         assertEquals(new BigDecimal("900"), result.getUkupanIznos());
@@ -137,11 +138,11 @@ class PorudzbinaServiceTest {
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         mockRestoranOtvoren();
-        when(porudzbinaRepo.existsByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(false);
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(2L);
         when(proizvodRepo.findById(1L)).thenReturn(Optional.of(p));
         when(porudzbinaRepo.save(any(Porudzbina.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        PorudzbinaViewDto result = porudzbinaService.create(dto);
+        PorudzbinaViewDto result = porudzbinaService.create(dto, null);
 
         assertEquals(new BigDecimal("590"), result.getOriginalnaCena());
         assertEquals(new BigDecimal("561"), result.getUkupanIznos());   // 560.50 -> 561
@@ -175,32 +176,52 @@ class PorudzbinaServiceTest {
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         mockRestoranOtvoren();
-        when(porudzbinaRepo.existsByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(false);
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(2L);
         when(proizvodRepo.findById(1L)).thenReturn(Optional.of(p));
         when(porudzbinaRepo.save(any(Porudzbina.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        PorudzbinaViewDto result = porudzbinaService.create(dto);
+        PorudzbinaViewDto result = porudzbinaService.create(dto, null);
 
 
         assertEquals(new BigDecimal("1000"), result.getUkupanIznos());
     }
 
     @Test
-    void testCreateImaAktivnuBaca409() {
+    void testCreateTriAktivneBaca409() {
         setupSecurityContext("korisnik@gmail.com");
 
         Korisnik k = korisnik(1L, "korisnik@gmail.com");
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         mockRestoranOtvoren();
-        when(porudzbinaRepo.existsByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(true);
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(3L);
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> porudzbinaService.create(new PorudzbinaDto())
+                () -> porudzbinaService.create(new PorudzbinaDto(), null)
         );
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(porudzbinaRepo, never()).save(any());
+    }
+
+    /** Ponovljen zahtev vraća staru porudžbinu i ne pita ni da li je lokal otvoren. */
+    @Test
+    void testCreateIstiKljucVracaPostojecu() {
+        setupSecurityContext("korisnik@gmail.com");
+        Korisnik k = korisnik(1L, "korisnik@gmail.com");
+        UUID kljuc = UUID.randomUUID();
+        Porudzbina postojeca = new Porudzbina();
+        postojeca.setId(42L);
+        postojeca.setKorisnik(k);
+
+        when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
+        when(porudzbinaRepo.findByKorisnik_IdAndKljucZahteva(1L, kljuc)).thenReturn(Optional.of(postojeca));
+
+        PorudzbinaViewDto result = porudzbinaService.create(new PorudzbinaDto(), kljuc);
+
+        assertEquals(42L, result.getPorudzbinaId());
+        verify(porudzbinaRepo, never()).save(any());
+        verifyNoInteractions(radnoVremeService);
     }
 
     @Test
@@ -214,7 +235,7 @@ class PorudzbinaServiceTest {
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> porudzbinaService.create(new PorudzbinaDto())
+                () -> porudzbinaService.create(new PorudzbinaDto(), null)
         );
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(porudzbinaRepo, never()).save(any());
@@ -235,12 +256,12 @@ class PorudzbinaServiceTest {
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         mockRestoranOtvoren();
-        when(porudzbinaRepo.existsByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(false);
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(2L);
         when(proizvodRepo.findById(99L)).thenReturn(Optional.empty());
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> porudzbinaService.create(dto)
+                () -> porudzbinaService.create(dto, null)
         );
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
         verify(porudzbinaRepo, never()).save(any());
@@ -286,12 +307,12 @@ class PorudzbinaServiceTest {
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         mockRestoranOtvoren();
-        when(porudzbinaRepo.existsByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(false);
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(2L);
         when(proizvodRepo.findById(1L)).thenReturn(Optional.of(palacinka));
         when(proizvodRepo.findById(2L)).thenReturn(Optional.of(nutela));
         when(porudzbinaRepo.save(any(Porudzbina.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        PorudzbinaViewDto result = porudzbinaService.create(dto);
+        PorudzbinaViewDto result = porudzbinaService.create(dto, null);
 
         // (500 osnovna + 120 dodatak) * 2 komada = 1240
         assertEquals(new BigDecimal("1240"), result.getUkupanIznos());
@@ -314,13 +335,13 @@ class PorudzbinaServiceTest {
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         mockRestoranOtvoren();
-        when(porudzbinaRepo.existsByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(false);
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(2L);
         when(proizvodRepo.findById(1L)).thenReturn(Optional.of(slanaPalacinka));
         when(proizvodRepo.findById(2L)).thenReturn(Optional.of(nutela));
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> porudzbinaService.create(dto)
+                () -> porudzbinaService.create(dto, null)
         );
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(porudzbinaRepo, never()).save(any());
@@ -341,13 +362,13 @@ class PorudzbinaServiceTest {
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         mockRestoranOtvoren();
-        when(porudzbinaRepo.existsByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(false);
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(2L);
         when(proizvodRepo.findById(1L)).thenReturn(Optional.of(palacinka));
         when(proizvodRepo.findById(2L)).thenReturn(Optional.of(nutela));
 
         ResponseStatusException ex = assertThrows(
                 ResponseStatusException.class,
-                () -> porudzbinaService.create(dto)
+                () -> porudzbinaService.create(dto, null)
         );
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(porudzbinaRepo, never()).save(any());

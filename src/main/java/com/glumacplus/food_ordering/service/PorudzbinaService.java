@@ -33,6 +33,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
@@ -45,6 +46,17 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class PorudzbinaService {
+
+    /** Statusi u kojima je porudžbina još u toku. */
+    private static final List<StatusPorudzbine> AKTIVNI_STATUSI =
+            List.of(StatusPorudzbine.NOVA, StatusPorudzbine.U_PRIPREMI, StatusPorudzbine.SPREMNA);
+
+    /**
+     * Koliko porudžbina kupac sme da ima u toku. Više od jedne jer je naknadno
+     * piće ili još jedna palačinka normalna stvar; ograničeno da jedan nalog ne
+     * može da zatrpa kuhinju.
+     */
+    static final int MAX_AKTIVNIH = 3;
 
     private final PorudzbinaRepository porudzbinaRepo;
     private final ProizvodRepository proizvodRepo;
@@ -193,30 +205,48 @@ public class PorudzbinaService {
 
     /**
      * Kreira novu porudžbinu za trenutno prijavljenog korisnika. Proverava
-     * radno vreme i postojanje aktivne porudžbine, računa originalnu cenu i
-     * cenu sa loyalty popustom.
+     * radno vreme i broj porudžbina u toku, računa originalnu cenu i cenu sa
+     * loyalty popustom.
+     *
+     * <p>Ako je kupac već napravio porudžbinu sa istim ključem zahteva, vraća se
+     * ta porudžbina i ne pravi se nova. To pokriva dupli klik i ponovno slanje
+     * kad se odgovor na prvi zahtev izgubi na mreži.</p>
      *
      * @param dto podaci o porudžbini (stavke, tip, napomena)
-     * @return kreirana porudžbina
+     * @param kljucZahteva jedinstven ključ jednog pokušaja naručivanja, ili
+     *        {@code null} ako ga klijent ne šalje
+     * @return kreirana porudžbina, ili ranije kreirana sa istim ključem
      * @throws ResponseStatusException sa statusom 400 ako je van radnog vremena,
-     *         409 ako korisnik već ima aktivnu porudžbinu, 404 ako neki
-     *         proizvod ne postoji, ili 401 ako korisnik nije prijavljen
+     *         409 ako korisnik već ima {@value #MAX_AKTIVNIH} porudžbine u toku,
+     *         404 ako neki proizvod ne postoji, ili 401 ako korisnik nije prijavljen
      */
-    public PorudzbinaViewDto create(PorudzbinaDto dto) {
+    public PorudzbinaViewDto create(PorudzbinaDto dto, UUID kljucZahteva) {
 
         Korisnik trenutniKorisnik = getCurrentUserEntity();
+
+        // Odavde zahtevi istog kupca idu jedan po jedan. Bez brave bi dva
+        // istovremena zahteva oba videla „nema je" i „ima ih 2", pa oba upisala.
+        korisnikRepo.zakljucaj(trenutniKorisnik.getId());
+
+        // Pre provere radnog vremena: ponovljen zahtev mora da dobije svoju
+        // porudžbinu i ako se lokal u međuvremenu zatvorio.
+        if (kljucZahteva != null) {
+            Optional<Porudzbina> vecNapravljena =
+                    porudzbinaRepo.findByKorisnik_IdAndKljucZahteva(trenutniKorisnik.getId(), kljucZahteva);
+            if (vecNapravljena.isPresent()) {
+                return PorudzbinaMapper.toViewDto(vecNapravljena.get());
+            }
+        }
+
         ensureRestaurantIsOpenNow();
 
-        boolean imaAktivnu = porudzbinaRepo.existsByKorisnik_IdAndStatusIn(
-                trenutniKorisnik.getId(),
-                List.of(StatusPorudzbine.NOVA, StatusPorudzbine.U_PRIPREMI, StatusPorudzbine.SPREMNA)
-        );
-        if (imaAktivnu) {
+        if (porudzbinaRepo.countByKorisnik_IdAndStatusIn(trenutniKorisnik.getId(), AKTIVNI_STATUSI) >= MAX_AKTIVNIH) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Već imaš aktivnu porudžbinu. Sačekaj da bude gotova pre nego što naručiš ponovo.");
+                    "Već imaš " + MAX_AKTIVNIH + " porudžbine u toku. Sačekaj da neka bude gotova pre nego što naručiš ponovo.");
         }
 
         Porudzbina por = new Porudzbina();
+        por.setKljucZahteva(kljucZahteva);
         por.setKorisnik(trenutniKorisnik);
         por.setNapomena(normalizeNapomena(dto.getNapomena()));
         por.setTipPorudzbine(dto.getTipPorudzbine() != null ? dto.getTipPorudzbine() : TipPorudzbine.ZA_PONETI);
@@ -432,18 +462,18 @@ public class PorudzbinaService {
     }
 
     /**
-     * Vraća aktivnu porudžbinu trenutno prijavljenog korisnika (u statusu
-     * NOVA, U_PRIPREMI ili SPREMNA), ako postoji.
+     * Vraća porudžbine u toku trenutno prijavljenog korisnika (u statusu
+     * NOVA, U_PRIPREMI ili SPREMNA), od najstarije ka najnovijoj.
      *
-     * @return opciona aktivna porudžbina
+     * @return lista porudžbina u toku; prazna ako ih nema
      * @throws ResponseStatusException sa statusom 401 ako korisnik nije prijavljen
      */
-    public Optional<PorudzbinaViewDto> getActiveOrder() {
+    public List<PorudzbinaViewDto> getActiveOrders() {
         Korisnik korisnik = getCurrentUserEntity();
-        return porudzbinaRepo.findFirstByKorisnik_IdAndStatusInOrderByIdDesc(
-                korisnik.getId(),
-                List.of(StatusPorudzbine.NOVA, StatusPorudzbine.U_PRIPREMI, StatusPorudzbine.SPREMNA)
-        ).map(PorudzbinaMapper::toViewDto);
+        return porudzbinaRepo.findByKorisnik_IdAndStatusInOrderByIdAsc(korisnik.getId(), AKTIVNI_STATUSI)
+                .stream()
+                .map(PorudzbinaMapper::toViewDto)
+                .toList();
     }
 
     /**
@@ -577,7 +607,7 @@ public class PorudzbinaService {
 
     /**
      * Proverava da li je restoran trenutno otvoren za poručivanje. Ako nije
-     * definisano nijedno aktivno radno vreme, poručivanje je dozvoljeno.
+     * definisano nijedno aktivno radno vreme, lokal se smatra zatvorenim.
      *
      * @throws ResponseStatusException sa statusom 400 ako je van radnog vremena
      */

@@ -11,6 +11,7 @@ export interface ApiOpcije {
     body?: unknown;
     auth?: boolean; // ako je true, zakači "Authorization: Bearer <token>" iz localStorage-a
     query?: Record<string, string | number | boolean | undefined>;
+    zaglavlja?: Record<string, string>;
 }
 
 // Greška koja nosi HTTP status i (ako postoji) parsirano telo odgovora,
@@ -47,9 +48,9 @@ function napraviQuery(query?: ApiOpcije['query']): string {
 }
 
 export async function apiFetch<T>(path: string, opcije: ApiOpcije = {}): Promise<T> {
-    const { method = 'GET', body, auth = false, query } = opcije;
+    const { method = 'GET', body, auth = false, query, zaglavlja } = opcije;
 
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...zaglavlja };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (auth) {
         const token = localStorage.getItem('token');
