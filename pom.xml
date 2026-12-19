@@ -27,6 +27,11 @@
 	</scm>
 	<properties>
 		<java.version>21</java.version>
+		<!-- Spring Boot 3.5.6 donosi Testcontainers 1.21.3, koji ne radi sa Dockerom 29
+		     (na GitHub Actions mašinama i u novom Docker Desktopu): javlja
+		     "client version 1.32 is too old". 1.21.4 to ispravlja. Kad Spring Boot
+		     pređe na noviju verziju, ovaj red može da se obriše. -->
+		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -65,6 +70,23 @@
 		<dependency>
 			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<!-- Testcontainers: testovi dižu pravi Postgres u Dockeru umesto da idu na Neon.
+		     Verzije ne pišemo, njih određuje Spring Boot parent (BOM). -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-testcontainers</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>junit-jupiter</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.testcontainers</groupId>
+			<artifactId>postgresql</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
