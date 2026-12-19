@@ -47,11 +47,14 @@ const MARQUEE = [
     'Palačinka piletina', 'Pohovani meni', 'Giros',
 ];
 
-const RECENZIJE = [
-    { tekst: 'Najbolje palačinke u gradu, bez konkurencije. Glumac palačinka je obavezna.', ime: 'Marko J.', varijantaB: false },
-    { tekst: 'Uvek sveže, uvek brzo. Osoblje super ljubazno, a lokal ima dušu.', ime: 'Jelena P.', varijantaB: true },
-    { tekst: 'Dolazim godinama, još od stare lokacije. Kvalitet nikad nije pao.', ime: 'Nikola S.', varijantaB: false },
-];
+// Ocena sa Google profila (Glumac plus). Upisana je ručno, pa je osveži kad se
+// promeni na Google-u. Prikazuje se samo prava ocena, nikad zaokružena naviše.
+// Stanje: 19.12.2026, 4,4 (282 recenzije).
+const GOOGLE_OCENA = 4.4;
+
+// Otvara Google prozor za pisanje recenzije za Glumac plus, bez traženja po mapi.
+// Kratak link iz Business Profile-a ("Zatraži recenzije") vodi na isto mesto.
+const NAPISI_RECENZIJU_URL = 'https://search.google.com/local/writereview?placeid=ChIJq8tR5cJ7WkcRckkRpYWTibc';
 
 // Scroll-reveal omotač (dizajnov .rvl efekat)
 function Rvl({ children, delay = 0, className, style }: {
@@ -583,12 +586,12 @@ export default function HomePage() {
                         <h2 className={styles.h2}>Šta kažu <span className={`${styles.rust} ${styles.brushHi}`}>gosti.</span></h2>
                     </div>
                     <div className={styles.recOc}>
-                        <span className={styles.recBr}>4.5</span>
+                        <span className={styles.recBr}>{GOOGLE_OCENA.toLocaleString('sr-RS')}</span>
                         <div>
                             <div className={styles.zvez}>
                                 <ZvezdaPuna /><ZvezdaPuna /><ZvezdaPuna /><ZvezdaPuna />
                                 <svg viewBox="0 0 24 24">
-                                    <defs><clipPath id="polaZv"><rect x="0" y="0" width="12" height="24" /></clipPath></defs>
+                                    <defs><clipPath id="polaZv"><rect x="0" y="0" width={24 * (GOOGLE_OCENA - 4)} height="24" /></clipPath></defs>
                                     <path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" fill="none" stroke="currentColor" strokeWidth="1.6" />
                                     <path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8z" fill="currentColor" clipPath="url(#polaZv)" />
                                 </svg>
@@ -597,21 +600,11 @@ export default function HomePage() {
                         </div>
                     </div>
                 </div>
-                <div className={styles.recGrid}>
-                    {RECENZIJE.map((r, i) => (
-                        <Rvl key={i} delay={i * 0.12} className={r.varijantaB ? styles.recB : styles.recKart}>
-                            <div className={styles.zvez}>
-                                <ZvezdaPuna /><ZvezdaPuna /><ZvezdaPuna /><ZvezdaPuna /><ZvezdaPuna />
-                            </div>
-                            <p className={styles.recTxt}>„{r.tekst}"</p>
-                            <div className={styles.recIme}>
-                                <span className={styles.recKo}>{r.ime}</span>
-                            </div>
-                        </Rvl>
-                    ))}
-                </div>
                 <div className={styles.recFoot}>
                     <a href={MAPS_URL} target="_blank" rel="noopener noreferrer" className={styles.hbtn}>
+                        Pročitaj recenzije ↗
+                    </a>
+                    <a href={NAPISI_RECENZIJU_URL} target="_blank" rel="noopener noreferrer" className={`${styles.hbtn} ${styles.hbtnPun}`}>
                         Ostavi i ti recenziju ↗
                     </a>
                 </div>
