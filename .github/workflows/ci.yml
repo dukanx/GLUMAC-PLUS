@@ -1,0 +1,70 @@
+# CI za Glumac Plus: na svaki push i svaki pull request GitHub na svojoj
+# mašini sklopi backend i frontend i pusti testove. Ako nešto padne, PR
+# dobija crveni krstić i znaš pre spajanja da je nešto pokvareno.
+
+name: CI
+
+on:
+  # Push na glavne grane (posle spajanja PR-a).
+  push:
+    branches: [main, develop, todo-ciscenje]
+  # Svaki PR, bez obzira na granu u koju ide.
+  pull_request:
+
+# Workflow sme samo da čita kod. Najmanje dozvole koje su potrebne.
+permissions:
+  contents: read
+
+# Ako pushneš dva puta zaredom na istu granu, stari run se prekida,
+# jer je njegov rezultat ionako zastareo.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Maven testovi)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # 1. Preuzmi kod iz repoa na mašinu.
+      - uses: actions/checkout@v4
+
+      # 2. Instaliraj Javu 21 (ista kao u pom.xml) i keširaj Maven
+      #    zavisnosti, da ih ne skida svaki put iz početka.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # 3. verify = kompajliranje + svi testovi + pakovanje JAR-a.
+      #    Integracioni test diže Postgres preko Testcontainersa; Docker
+      #    već postoji na ubuntu-latest mašini, pa ništa ne treba dodavati.
+      #    -B (batch) znači bez boja i interaktivnog ispisa, čitljivije u logu.
+      - name: Testovi i build
+        run: ./mvnw -B verify
+
+  frontend:
+    name: Frontend (TypeScript i Vite build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # npm ci instalira tačno verzije iz package-lock.json (ne kao npm install,
+      # koji sme da ih pomera), pa je build ponovljiv.
+      - run: npm ci
+
+      # tsc -b proverava tipove, vite build pravi dist/. Ako TypeScript
+      # nađe grešku, job pada.
+      - run: npm run build
