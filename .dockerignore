@@ -1,0 +1,13 @@
+# Šta Docker NE šalje u build. Manje fajlova = brži build, a .env sa
+# lozinkama nikad ne sme da uđe u sliku.
+.env
+.env.*
+.git
+.github
+.idea
+.vscode
+target
+frontend
+glumacplusandroid
+*.md
+*.png

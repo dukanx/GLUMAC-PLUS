@@ -45,6 +45,18 @@ jobs:
       - name: Testovi i build
         run: ./mvnw -B verify
 
+  docker:
+    name: Docker slika backenda
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Samo proverava da se Dockerfile sklapa. Slika se nigde ne šalje;
+      # to je posao CD-a, kad se izabere hosting.
+      - name: docker build
+        run: docker build -t glumac-plus-backend:ci .
+
   frontend:
     name: Frontend (TypeScript i Vite build)
     runs-on: ubuntu-latest
