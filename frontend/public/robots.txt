@@ -1,0 +1,12 @@
+# Pretraživači i AI crawleri smeju da čitaju javne stranice (početna, meni, loyalty).
+# Stranice sa nalogom i panelom nemaju šta da traže u pretrazi.
+User-agent: *
+Disallow: /panel
+Disallow: /admin
+Disallow: /istorija
+Disallow: /omiljene
+Disallow: /login
+Disallow: /register
+
+# Kad aplikacija dobije domen, dodaj sitemap ovde, npr.:
+# Sitemap: https://<domen>/sitemap.xml
