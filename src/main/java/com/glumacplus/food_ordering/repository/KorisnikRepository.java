@@ -1,6 +1,7 @@
 package com.glumacplus.food_ordering.repository;
 
 import com.glumacplus.food_ordering.model.Korisnik;
+import com.glumacplus.food_ordering.model.Uloga;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -39,6 +40,15 @@ public interface KorisnikRepository extends JpaRepository<Korisnik, Long> {
     Optional<Korisnik> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    /**
+     * Da li postoji bar jedan korisnik sa datom ulogom. Koristi ga
+     * {@code AdminBootstrap} da napravi prvog admina samo ako nijedan ne postoji.
+     *
+     * @param uloga uloga koja se traži
+     * @return {@code true} ako takav korisnik postoji
+     */
+    boolean existsByUloga(Uloga uloga);
 
     /**
      * Zaključava red korisnika do kraja transakcije ({@code SELECT ... FOR UPDATE}).
