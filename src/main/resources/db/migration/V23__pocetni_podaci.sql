@@ -9,17 +9,13 @@
 -- bazi za razvoj DataSeeder je ove redove već napravio, i migracija tamo ne sme
 -- da ih udvostruči.
 
--- Loyalty nivoi: isti kao u DataSeederu. Kad promeniš loyalty program, menjaj
--- ih novom migracijom, ne ovom (Flyway pamti da je ova već izvršena).
+-- Loyalty: samo nivo "Nova zvezda" sa 0% popusta. Loyalty prelazi na kupone,
+-- pa nivoi i popusti ne trebaju. Ovaj jedan red postoji samo zato što sadašnji
+-- kod pri registraciji svakom nalogu dodeljuje taj nivo. Kad kuponi zamene
+-- nivoe u kodu, red se briše novom migracijom.
 INSERT INTO loyalty_program (nivo, popust, prag_bodova)
-SELECT v.nivo, v.popust, v.prag_bodova
-FROM (VALUES
-    ('Nova zvezda',         0.0,    0),
-    ('Epizodista',          5.0,  100),
-    ('Glavna uloga',       10.0,  500),
-    ('Oscar za palačinke', 20.0, 1000)
-) AS v(nivo, popust, prag_bodova)
-WHERE NOT EXISTS (SELECT 1 FROM loyalty_program lp WHERE lp.nivo = v.nivo);
+SELECT 'Nova zvezda', 0.0, 0
+WHERE NOT EXISTS (SELECT 1 FROM loyalty_program WHERE nivo = 'Nova zvezda');
 
 -- Radno vreme: isto kao u DataSeederu, i samo ako tabela nema nijedan red, da
 -- ne pregazi radno vreme koje je neko već podesio u admin panelu.

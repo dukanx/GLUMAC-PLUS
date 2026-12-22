@@ -35,8 +35,8 @@ class PocetniPodaciTest {
     KorisnikRepository korisnikRepository;
 
     @Test
-    void testMigracijaPraviCetiriLoyaltyNivoa() {
-        assertEquals(4, loyaltyProgramRepository.count());
+    void testMigracijaPraviSamoNovuZvezdu() {
+        assertEquals(1, loyaltyProgramRepository.count());
         assertTrue(loyaltyProgramRepository.findByNivo("Nova zvezda").isPresent(),
                 "bez ovog nivoa registracija pada");
     }
