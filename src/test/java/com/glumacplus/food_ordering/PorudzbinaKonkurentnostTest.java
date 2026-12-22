@@ -8,6 +8,7 @@ import com.glumacplus.food_ordering.model.Proizvod;
 import com.glumacplus.food_ordering.model.StatusPorudzbine;
 import com.glumacplus.food_ordering.model.Uloga;
 import com.glumacplus.food_ordering.repository.KorisnikRepository;
+import com.glumacplus.food_ordering.repository.LoyaltyProgramRepository;
 import com.glumacplus.food_ordering.repository.NotifikacijaRepository;
 import com.glumacplus.food_ordering.repository.PorudzbinaRepository;
 import com.glumacplus.food_ordering.repository.ProizvodRepository;
@@ -69,6 +70,7 @@ class PorudzbinaKonkurentnostTest {
     @Autowired PorudzbinaRepository porudzbinaRepo;
     @Autowired ProizvodRepository proizvodRepo;
     @Autowired KorisnikRepository korisnikRepo;
+    @Autowired LoyaltyProgramRepository loyaltyRepo;
     @Autowired NotifikacijaRepository notifikacijaRepo;
     @Autowired PorudzbinaService porudzbinaService;
     @Autowired CustomUserDetailsService userDetailsService;
@@ -219,7 +221,12 @@ class PorudzbinaKonkurentnostTest {
     }
 
     private Korisnik napraviKorisnika(Uloga uloga) {
-        return korisnikRepo.save(new Korisnik("Test", UUID.randomUUID() + "@test.rs", "hash", 0, uloga));
+        Korisnik k = new Korisnik("Test", UUID.randomUUID() + "@test.rs", "hash", 0, uloga);
+        // Kao pri pravoj registraciji: svaki nalog počinje od nivoa Nova zvezda
+        // (iz migracije V23). Bez toga bi prvo "Preuzeto" slalo i notifikaciju
+        // "Prešli ste u loyalty nivo: Nova zvezda", pa bi bile dve umesto jedne.
+        k.setLoyaltyProgram(loyaltyRepo.findByNivo("Nova zvezda").orElseThrow());
+        return korisnikRepo.save(k);
     }
 
     private Long napraviPorudzbinu(StatusPorudzbine status) {
