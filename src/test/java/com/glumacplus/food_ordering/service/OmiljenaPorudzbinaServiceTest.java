@@ -68,7 +68,7 @@ class OmiljenaPorudzbinaServiceTest {
     void testCreateFromOrderTudjaBaca403() {
         setupSecurityContext("korisnik@gmail.com");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         Korisnik vlasnik = new Korisnik();
@@ -92,7 +92,7 @@ class OmiljenaPorudzbinaServiceTest {
     void testCreateFromOrderUspesnoKreiranje() {
         setupSecurityContext("korisnik@gmail.com");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         Proizvod p = new Proizvod();
@@ -130,7 +130,7 @@ class OmiljenaPorudzbinaServiceTest {
     void testCreateFromOrderBezNazivaKoristiPodrazumevani() {
         setupSecurityContext("korisnik@gmail.com");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         Proizvod p = new Proizvod();
@@ -160,7 +160,7 @@ class OmiljenaPorudzbinaServiceTest {
     void testCreateFromOrderPorudzbinaNePostojiBaca404() {
         setupSecurityContext("korisnik@gmail.com");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(korisnik));
@@ -178,7 +178,7 @@ class OmiljenaPorudzbinaServiceTest {
     void testCreateFromOrderPrenosiDodatke() {
         setupSecurityContext("korisnik@gmail.com");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         Proizvod palacinka = new Proizvod();
@@ -221,7 +221,7 @@ class OmiljenaPorudzbinaServiceTest {
     void testRepeatMyFavoritePrenosiDodatke() {
         setupSecurityContext("korisnik@gmail.com");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         Proizvod palacinka = new Proizvod();
@@ -262,7 +262,7 @@ class OmiljenaPorudzbinaServiceTest {
     void testRepeatMyFavoritePreskaceNedostupanDodatak() {
         setupSecurityContext("korisnik@gmail.com");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         Proizvod palacinka = new Proizvod();
@@ -310,7 +310,7 @@ class OmiljenaPorudzbinaServiceTest {
     void testRepeatMyFavoriteSveNedostupnoBaca409() {
         setupSecurityContext("korisnik@gmail.com");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         Proizvod palacinka = new Proizvod();
@@ -342,7 +342,7 @@ class OmiljenaPorudzbinaServiceTest {
     void testCreateFromOrderPrazneStavkeBaca400() {
         setupSecurityContext("korisnik@gmail.com");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "hash", Uloga.KORISNIK);
         korisnik.setId(1L);
 
 

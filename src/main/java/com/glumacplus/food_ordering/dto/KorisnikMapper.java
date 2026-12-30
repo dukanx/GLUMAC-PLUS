@@ -9,8 +9,6 @@ public class KorisnikMapper {
                 k.getId(),
                 k.getIme(),
                 k.getEmail(),
-                k.getBrojBodova(),
-                (k.getLoyaltyProgram() != null) ? k.getLoyaltyProgram().getNivo() : "Nema",
                 k.getUloga()
         );
         dto.setBlokiran(k.isBlokiran());

@@ -15,7 +15,7 @@ import java.util.List;
  * @param prihod ukupno naplaćeno u periodu (samo realizovane porudžbine)
  * @param brojPorudzbina broj realizovanih porudžbina
  * @param prosecnaKorpa prihod podeljen brojem porudžbina; nula ako nema porudžbina
- * @param popust ukupno dat loyalty popust u periodu
+ * @param popust ukupno poklonjeno u periodu: gratis palačinke i stari popusti
  * @param statusi raspodela svih porudžbina iz perioda po statusu
  * @param topProizvodi najprodavaniji proizvodi, poređani po broju komada
  * @param poDanima prihod po danu, sa danima bez prometa uključenim kao nule

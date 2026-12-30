@@ -7,8 +7,7 @@ import java.time.LocalDateTime;
  * Predstavlja notifikaciju (obaveštenje) upućeno korisniku.
  *
  * <p>Notifikacija nosi poruku, tip (povod) i status pročitanosti. Najčešće se
- * kreira automatski pri promeni stanja porudžbine ili napretku u loyalty
- * programu.</p>
+ * kreira automatski pri promeni stanja porudžbine.</p>
  *
  * @author Nikola Dukić
  * @version 1.0

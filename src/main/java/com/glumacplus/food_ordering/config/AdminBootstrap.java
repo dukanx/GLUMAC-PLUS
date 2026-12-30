@@ -1,10 +1,8 @@
 package com.glumacplus.food_ordering.config;
 
 import com.glumacplus.food_ordering.model.Korisnik;
-import com.glumacplus.food_ordering.model.LoyaltyProgram;
 import com.glumacplus.food_ordering.model.Uloga;
 import com.glumacplus.food_ordering.repository.KorisnikRepository;
-import com.glumacplus.food_ordering.repository.LoyaltyProgramRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,18 +32,15 @@ public class AdminBootstrap implements ApplicationRunner {
     private static final int MIN_DUZINA_LOZINKE = 12;
 
     private final KorisnikRepository korisnikRepository;
-    private final LoyaltyProgramRepository loyaltyProgramRepository;
     private final PasswordEncoder passwordEncoder;
     private final String email;
     private final String lozinka;
 
     public AdminBootstrap(KorisnikRepository korisnikRepository,
-                          LoyaltyProgramRepository loyaltyProgramRepository,
                           PasswordEncoder passwordEncoder,
                           @Value("${ADMIN_EMAIL:}") String email,
                           @Value("${ADMIN_LOZINKA:}") String lozinka) {
         this.korisnikRepository = korisnikRepository;
-        this.loyaltyProgramRepository = loyaltyProgramRepository;
         this.passwordEncoder = passwordEncoder;
         this.email = email.trim();
         this.lozinka = lozinka;
@@ -70,12 +65,7 @@ public class AdminBootstrap implements ApplicationRunner {
                     "Korisnik sa ADMIN_EMAIL već postoji, a nije admin. Promeni mu ulogu ili uzmi drugi email.");
         }
 
-        // Nova zvezda dolazi iz migracije V23, pa na ispravnoj bazi uvek postoji.
-        LoyaltyProgram pocetniNivo = loyaltyProgramRepository.findByNivo("Nova zvezda")
-                .orElseThrow(() -> new IllegalStateException("Loyalty nivo 'Nova zvezda' ne postoji."));
-
-        Korisnik admin = new Korisnik("Admin", email, passwordEncoder.encode(lozinka), 0, Uloga.ADMIN);
-        admin.setLoyaltyProgram(pocetniNivo);
+        Korisnik admin = new Korisnik("Admin", email, passwordEncoder.encode(lozinka), Uloga.ADMIN);
         korisnikRepository.save(admin);
 
         // U log ide samo email, nikad lozinka.

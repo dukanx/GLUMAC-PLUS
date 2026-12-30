@@ -8,7 +8,6 @@ import com.glumacplus.food_ordering.model.Proizvod;
 import com.glumacplus.food_ordering.model.StatusPorudzbine;
 import com.glumacplus.food_ordering.model.Uloga;
 import com.glumacplus.food_ordering.repository.KorisnikRepository;
-import com.glumacplus.food_ordering.repository.LoyaltyProgramRepository;
 import com.glumacplus.food_ordering.repository.NotifikacijaRepository;
 import com.glumacplus.food_ordering.repository.PecatRepository;
 import com.glumacplus.food_ordering.repository.PorudzbinaRepository;
@@ -71,7 +70,6 @@ class PorudzbinaKonkurentnostTest {
     @Autowired PorudzbinaRepository porudzbinaRepo;
     @Autowired ProizvodRepository proizvodRepo;
     @Autowired KorisnikRepository korisnikRepo;
-    @Autowired LoyaltyProgramRepository loyaltyRepo;
     @Autowired NotifikacijaRepository notifikacijaRepo;
     @Autowired PecatRepository pecatRepo;
     @Autowired PorudzbinaService porudzbinaService;
@@ -223,9 +221,7 @@ class PorudzbinaKonkurentnostTest {
     }
 
     private Korisnik napraviKorisnika(Uloga uloga) {
-        Korisnik k = new Korisnik("Test", UUID.randomUUID() + "@test.rs", "hash", 0, uloga);
-        // Kao pri pravoj registraciji: svaki nalog dobija nivo Nova zvezda (V23).
-        k.setLoyaltyProgram(loyaltyRepo.findByNivo("Nova zvezda").orElseThrow());
+        Korisnik k = new Korisnik("Test", UUID.randomUUID() + "@test.rs", "hash", uloga);
         return korisnikRepo.save(k);
     }
 

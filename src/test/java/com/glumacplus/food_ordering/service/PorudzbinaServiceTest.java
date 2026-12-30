@@ -68,7 +68,7 @@ class PorudzbinaServiceTest {
     }
 
     private Korisnik korisnik(Long id, String email) {
-        Korisnik k = new Korisnik("Nikola", email, "hash", 0, Uloga.KORISNIK);
+        Korisnik k = new Korisnik("Nikola", email, "hash", Uloga.KORISNIK);
         k.setId(id);
         return k;
     }
@@ -79,14 +79,11 @@ class PorudzbinaServiceTest {
 
     // SO: create
 
-    /** Nivo iz starog programa više ne spušta cenu: jedina pogodnost je pečat-kartica. */
     @Test
-    void testCreateUspesnoObracunavaIznosBezPopustaNivoa() {
+    void testCreateUspesnoObracunavaIznos() {
         setupSecurityContext("korisnik@gmail.com");
 
-        LoyaltyProgram nivo = new LoyaltyProgram("Glavna uloga", 10.0, 500);
         Korisnik k = korisnik(1L, "korisnik@gmail.com");
-        k.setLoyaltyProgram(nivo);
 
         Proizvod p = new Proizvod();
         p.setId(1L);
@@ -157,38 +154,6 @@ class PorudzbinaServiceTest {
         porudzbinaService.create(dto, null);
 
         verifyNoInteractions(karticaService);
-    }
-
-    @Test
-    void testCreateBezLoyaltyProgramaPunaCena() {
-        setupSecurityContext("korisnik@gmail.com");
-
-
-        Korisnik k = korisnik(1L, "korisnik@gmail.com");
-        k.setLoyaltyProgram(null);
-
-        Proizvod p = new Proizvod();
-        p.setId(1L);
-        p.setNaziv("Nutela");
-        p.setCena(new BigDecimal("500.00"));
-
-        StavkaPorudzbineDto stavkaDto = new StavkaPorudzbineDto();
-        stavkaDto.setProizvodId(1L);
-        stavkaDto.setKolicina(2);
-
-        PorudzbinaDto dto = new PorudzbinaDto();
-        dto.setStavke(List.of(stavkaDto));
-
-        when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
-        mockRestoranOtvoren();
-        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(2L);
-        when(proizvodRepo.findById(1L)).thenReturn(Optional.of(p));
-        when(porudzbinaRepo.save(any(Porudzbina.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        PorudzbinaViewDto result = porudzbinaService.create(dto, null);
-
-
-        assertEquals(new BigDecimal("1000"), result.getUkupanIznos());
     }
 
     @Test
@@ -302,7 +267,6 @@ class PorudzbinaServiceTest {
         setupSecurityContext("korisnik@gmail.com");
 
         Korisnik k = korisnik(1L, "korisnik@gmail.com");
-        k.setLoyaltyProgram(null);
 
         Proizvod palacinka = proizvod(1L, "Prazna", "Slatke", Ukus.SLATKO, "500.00");
         Proizvod nutela = proizvod(2L, "Nutela", Proizvod.TIP_DODACI, Ukus.SLATKO, "120.00");

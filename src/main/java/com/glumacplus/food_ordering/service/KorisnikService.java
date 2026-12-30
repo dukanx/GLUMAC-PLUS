@@ -5,11 +5,8 @@ import com.glumacplus.food_ordering.dto.KorisnikMeUpdateDto;
 import com.glumacplus.food_ordering.dto.KorisnikMapper;
 import com.glumacplus.food_ordering.dto.KorisnikViewDto;
 import com.glumacplus.food_ordering.model.Korisnik;
-import com.glumacplus.food_ordering.model.LoyaltyProgram;
 import com.glumacplus.food_ordering.model.Uloga;
 import com.glumacplus.food_ordering.repository.KorisnikRepository;
-import com.glumacplus.food_ordering.repository.LoyaltyProgramRepository;
-import com.glumacplus.food_ordering.util.LoyaltyNivo;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -32,18 +29,15 @@ public class KorisnikService {
     private final PasswordEncoder passwordEncoder;
 
     private final KorisnikRepository korisnikRepo;
-    private final LoyaltyProgramRepository loyaltyRepo;
 
     /**
      * Kreira servis sa potrebnim zavisnostima.
      *
      * @param korisnikRepo repozitorijum korisnika
-     * @param loyaltyRepo repozitorijum loyalty programa
      * @param passwordEncoder enkoder za heširanje lozinki
      */
-    public KorisnikService(KorisnikRepository korisnikRepo, LoyaltyProgramRepository loyaltyRepo, PasswordEncoder passwordEncoder) {
+    public KorisnikService(KorisnikRepository korisnikRepo, PasswordEncoder passwordEncoder) {
         this.korisnikRepo = korisnikRepo;
-        this.loyaltyRepo = loyaltyRepo;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -86,14 +80,12 @@ public class KorisnikService {
     }
 
     /**
-     * Registruje novog korisnika. Lozinka se hešira, dodeljuje se uloga
-     * {@link Uloga#KORISNIK}, početni broj bodova 0 i početni loyalty nivo
-     * "Nova zvezda".
+     * Registruje novog korisnika. Lozinka se hešira i dodeljuje se uloga
+     * {@link Uloga#KORISNIK}.
      *
      * @param dto podaci o novom korisniku
      * @return kreirani korisnik
-     * @throws ResponseStatusException sa statusom 400 ako email već postoji,
-     *         ili 500 ako početni loyalty nivo ne postoji u bazi
+     * @throws ResponseStatusException sa statusom 400 ako email već postoji
      */
     @Transactional
     public KorisnikViewDto create(KorisnikDto dto) {
@@ -108,15 +100,6 @@ public class KorisnikService {
         k.setEmail(dto.getEmail());
         k.setLozinka(passwordEncoder.encode(dto.getLozinka()));
         k.setUloga(Uloga.KORISNIK);
-        k.setBrojBodova(0);
-
-
-        LoyaltyProgram pocetniNivo = loyaltyRepo.findByNivo("Nova zvezda")
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Loyalty program 'Nova zvezda' ne postoji u bazi!"));
-
-        k.setLoyaltyProgram(pocetniNivo);
-
-
         k = korisnikRepo.save(k);
         return KorisnikMapper.toViewDto(k);
     }
@@ -179,42 +162,6 @@ public class KorisnikService {
         korisnik.setUloga(novaUloga);
         korisnik = korisnikRepo.save(korisnik);
         return KorisnikMapper.toViewDto(korisnik);
-    }
-
-    /**
-     * Ručno ispravlja broj bodova korisniku i usklađuje loyalty nivo.
-     *
-     * <p>Nivo se preračunava istim pravilom kojim se dodeljuje pri preuzimanju
-     * porudžbine ({@link LoyaltyNivo}), pa može i da <em>padne</em> ako se bodovi
-     * smanje — inače bi nivo i bodovi vremenom prestali da odgovaraju jedno
-     * drugom.</p>
-     *
-     * @param korisnikId identifikator korisnika
-     * @param promena koliko bodova dodati; negativna vrednost oduzima
-     * @return ažurirani korisnik
-     * @throws ResponseStatusException sa statusom 400 ako je promena {@code null}
-     *         ili nula, odnosno ako bi rezultat bio negativan, i 404 ako
-     *         korisnik ne postoji
-     */
-    @Transactional
-    public KorisnikViewDto promeniBodove(Long korisnikId, Integer promena) {
-        if (promena == null || promena == 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Promena bodova je obavezna i ne sme biti nula");
-        }
-
-        Korisnik korisnik = korisnikRepo.findById(korisnikId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Korisnik nije pronađen!"));
-
-        double novoStanje = korisnik.getBrojBodova() + promena;
-        if (novoStanje < 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Korisnik ima " + (int) korisnik.getBrojBodova() + " bodova, ne može se oduzeti " + Math.abs(promena));
-        }
-
-        korisnik.setBrojBodova(novoStanje);
-        korisnik.setLoyaltyProgram(LoyaltyNivo.odredi(loyaltyRepo.findAll(), novoStanje).orElse(null));
-
-        return KorisnikMapper.toViewDto(korisnikRepo.save(korisnik));
     }
 
     /**

@@ -43,7 +43,7 @@ public interface PorudzbinaRepository extends JpaRepository<Porudzbina, Long>, J
      * Prihod i broj porudžbina u periodu, jednim upitom.
      *
      * <p>Sabira se {@code ukupanIznos} — ono što je stvarno naplaćeno, posle
-     * loyalty popusta. Razlika prema {@code originalnaCena} vraća se posebno kao
+     * gratis palačinke. Razlika prema {@code originalnaCena} vraća se posebno kao
      * ukupno dat popust; gde popusta nije bilo, {@code originalnaCena} je NULL,
      * pa se u tom slučaju uzima sam iznos i razlika ispadne nula.</p>
      *
