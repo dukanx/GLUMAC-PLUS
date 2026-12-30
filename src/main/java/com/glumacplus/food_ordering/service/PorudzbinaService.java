@@ -38,7 +38,7 @@ import java.util.stream.Collectors;
 
 /**
  * Servis za upravljanje porudžbinama: kreiranje, pregled, promenu statusa,
- * otkazivanje i dodelu loyalty bodova.
+ * otkazivanje, dodelu loyalty bodova i pečate na pečat-kartici.
  *
  * @author Nikola Dukić
  * @version 1.0
@@ -65,6 +65,7 @@ public class PorudzbinaService {
     private final NotifikacijaService notifikacijaService;
     private final RadnoVremeService radnoVremeService;
     private final SmenaStanjeRepository smenaStanjeRepo;
+    private final KarticaService karticaService;
     private final Clock appClock;
 
     /**
@@ -77,9 +78,10 @@ public class PorudzbinaService {
      * @param notifikacijaService servis notifikacija
      * @param radnoVremeService servis radnog vremena (provera da li je otvoreno)
      * @param smenaStanjeRepo repozitorijum stanja smene (ručna pauza)
+     * @param karticaService servis pečat-kartice
      * @param appClock sat aplikacije (za vreme porudžbine)
      */
-    public PorudzbinaService(PorudzbinaRepository porudzbinaRepo, ProizvodRepository proizvodRepo, KorisnikRepository korisnikRepo, LoyaltyProgramRepository loyaltyRepo, NotifikacijaService notifikacijaService, RadnoVremeService radnoVremeService, SmenaStanjeRepository smenaStanjeRepo, Clock appClock){
+    public PorudzbinaService(PorudzbinaRepository porudzbinaRepo, ProizvodRepository proizvodRepo, KorisnikRepository korisnikRepo, LoyaltyProgramRepository loyaltyRepo, NotifikacijaService notifikacijaService, RadnoVremeService radnoVremeService, SmenaStanjeRepository smenaStanjeRepo, KarticaService karticaService, Clock appClock){
         this.porudzbinaRepo = porudzbinaRepo;
         this.proizvodRepo = proizvodRepo;
         this.korisnikRepo = korisnikRepo;
@@ -87,6 +89,7 @@ public class PorudzbinaService {
         this.notifikacijaService = notifikacijaService;
         this.radnoVremeService = radnoVremeService;
         this.smenaStanjeRepo = smenaStanjeRepo;
+        this.karticaService = karticaService;
         this.appClock = appClock;
     }
 
@@ -217,7 +220,8 @@ public class PorudzbinaService {
      *        {@code null} ako ga klijent ne šalje
      * @return kreirana porudžbina, ili ranije kreirana sa istim ključem
      * @throws ResponseStatusException sa statusom 400 ako je van radnog vremena,
-     *         409 ako korisnik već ima {@value #MAX_AKTIVNIH} porudžbine u toku,
+     *         409 ako korisnik već ima {@value #MAX_AKTIVNIH} porudžbine u toku
+     *         ili traži gratis palačinku a kartica mu nije puna,
      *         404 ako neki proizvod ne postoji, ili 401 ako korisnik nije prijavljen
      */
     public PorudzbinaViewDto create(PorudzbinaDto dto, UUID kljucZahteva) {
@@ -255,6 +259,7 @@ public class PorudzbinaService {
         por.setStatus(StatusPorudzbine.NOVA);
 
         BigDecimal ukIznos = BigDecimal.ZERO;
+        BigDecimal gratisIznos = null;
 
         for (StavkaPorudzbineDto stavkaDto: dto.getStavke()) {
 
@@ -272,6 +277,17 @@ public class PorudzbinaService {
             prava.setProizvod(p);
 
             prava.setPorudzbina(por);
+
+            if (stavkaDto.isGratis()) {
+                if (gratisIznos != null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Gratis je jedna palačinka po porudžbini.");
+                }
+                karticaService.proveriGratis(p, stavkaDto.getKolicina());
+                prava.setGratis(true);
+                // Samo cena palačinke: dodaci na gratis palačinki se plaćaju.
+                gratisIznos = prava.getCena();
+            }
 
             dodajDodatke(prava, p, stavkaDto.getDodaci());
 
@@ -292,8 +308,19 @@ public class PorudzbinaService {
         // Zaokružuje se FINALNA cena, popust se nikad ne računa zasebno — inače
         // `originalnaCena = ukupanIznos + popust` ne bi važilo. Isto pravilo je i
         // na frontendu (utils/korpa.ts), pa korpa i račun uvek pokazuju isti broj.
-        por.setUkupanIznos(Novac.saPopustom(por.getOriginalnaCena(), popust));
+        BigDecimal zaNaplatu = gratisIznos == null
+                ? por.getOriginalnaCena()
+                : por.getOriginalnaCena().subtract(gratisIznos);
+        por.setUkupanIznos(Novac.saPopustom(zaNaplatu, popust));
         por = porudzbinaRepo.save(por);
+
+        // Posle upisa, jer pečat pamti ID porudžbine u kojoj je potrošen. Red
+        // korisnika je zaključan od početka metode, pa druga porudžbina istog
+        // gosta ne može u isto vreme da potroši iste pečate. Ako kartica nije
+        // puna, izuzetak poništava i upis porudžbine.
+        if (gratisIznos != null) {
+            karticaService.potrosiPecate(por);
+        }
 
         return PorudzbinaMapper.toViewDto(por);
     }
@@ -328,8 +355,9 @@ public class PorudzbinaService {
     /**
      * Menja status porudžbine uz validaciju dozvoljenih prelaza. Pri prelasku
      * u {@link StatusPorudzbine#REALIZOVANA} korisniku se dodeljuju loyalty
-     * bodovi i, po potrebi, podiže loyalty nivo. Šalje odgovarajuće
-     * notifikacije.
+     * bodovi, po potrebi podiže loyalty nivo, i upisuje pečat na karticu. Pri
+     * prelasku u {@link StatusPorudzbine#OTKAZANA} vraćaju se pečati potrošeni
+     * na gratis palačinku. Šalje odgovarajuće notifikacije.
      *
      * @param id identifikator porudžbine
      * @param noviStatus novi status
@@ -382,6 +410,16 @@ public class PorudzbinaService {
 
         p.setStatus(noviStatus);
         porudzbinaRepo.save(p);
+        // Odmah u bazu, pre pečata: ako je neko u međuvremenu promenio istu
+        // porudžbinu, @Version to otkrije ovde i vrati 409. Bez ovoga bi se pri
+        // duplom dodiru prvo upisivao drugi pečat i pukao na UNIQUE, kao 500.
+        porudzbinaRepo.flush();
+
+        if (noviStatus == StatusPorudzbine.REALIZOVANA) {
+            karticaService.dodeliPecat(p);
+        } else if (noviStatus == StatusPorudzbine.OTKAZANA) {
+            karticaService.vratiPecate(p);
+        }
 
         if (noviStatus == StatusPorudzbine.U_PRIPREMI && p.getProcenjenoVreme() != null) {
             sendAcceptedWithEstimatedTimeNotification(p.getKorisnikId(), p.getId(), p.getProcenjenoVreme());
@@ -522,6 +560,7 @@ public class PorudzbinaService {
 
         porudzbina.setStatus(StatusPorudzbine.OTKAZANA);
         porudzbinaRepo.save(porudzbina);
+        karticaService.vratiPecate(porudzbina);
         notifikacijaService.createForUser(
                 porudzbina.getKorisnikId(),
                 NotifikacijaTip.PORUDZBINA_OTKAZANA,

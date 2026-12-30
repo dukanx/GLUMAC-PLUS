@@ -35,6 +35,7 @@ public class PorudzbinaMapper {
         dto.setCena(s.getCena());
         dto.setKolicina(s.getKolicina());
         dto.setIznosStavke(s.getIznosStavke());
+        dto.setGratis(s.isGratis());
         dto.setNazivProizvoda(s.getProizvod().getNaziv());
         dto.setDodaci(s.getDodaci().stream()
                 .map(PorudzbinaMapper::toViewDto)

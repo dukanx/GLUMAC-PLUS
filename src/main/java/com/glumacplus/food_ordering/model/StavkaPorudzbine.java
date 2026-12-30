@@ -45,6 +45,13 @@ public class StavkaPorudzbine {
     @Column(precision = 12, scale = 2)
     private BigDecimal iznosStavke;
 
+    /**
+     * Da li je ovo gratis palačinka sa pečat-kartice. Cena ostaje upisana, a
+     * oduzima se od ukupnog iznosa porudžbine; dodaci na njoj se plaćaju.
+     */
+    @Column(nullable = false)
+    private boolean gratis = false;
+
     /** Porudžbina kojoj stavka pripada. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "porudzbina_id", nullable = false)
@@ -119,6 +126,20 @@ public class StavkaPorudzbine {
         this.kolicina = kolicina;
         recalculateIznosStavke();
     }
+
+    /**
+     * Vraća da li je stavka gratis palačinka sa pečat-kartice.
+     *
+     * @return {@code true} ako je gratis
+     */
+    public boolean isGratis() { return gratis; }
+
+    /**
+     * Označava stavku kao gratis palačinku sa pečat-kartice.
+     *
+     * @param gratis {@code true} ako je gratis
+     */
+    public void setGratis(boolean gratis) { this.gratis = gratis; }
 
     /**
      * Vraća cenu proizvoda.

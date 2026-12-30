@@ -42,6 +42,7 @@ class PorudzbinaServiceTest {
     @Mock NotifikacijaService notifikacijaService;
     @Mock RadnoVremeService radnoVremeService;
     @Mock SmenaStanjeRepository smenaStanjeRepo;
+    @Mock KarticaService karticaService;
 
     PorudzbinaService porudzbinaService;
 
@@ -49,7 +50,7 @@ class PorudzbinaServiceTest {
     void setUp() {
         porudzbinaService = new PorudzbinaService(
                 porudzbinaRepo, proizvodRepo, korisnikRepo, loyaltyRepo,
-                notifikacijaService, radnoVremeService, smenaStanjeRepo,
+                notifikacijaService, radnoVremeService, smenaStanjeRepo, karticaService,
                 Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneId.of("UTC"))
         );
     }
