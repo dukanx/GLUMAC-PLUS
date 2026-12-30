@@ -6,6 +6,7 @@ import {
 } from '../components/Doodle';
 import AdminMeni from '../components/admin/AdminMeni';
 import AdminPorudzbine from '../components/admin/AdminPorudzbine';
+import AdminKartica from '../components/admin/AdminKartica';
 import AdminPregled from '../components/admin/AdminPregled';
 import AdminKorisnici from '../components/admin/AdminKorisnici';
 import AdminRadnoVreme from '../components/admin/AdminRadnoVreme';
@@ -22,13 +23,13 @@ import logoDark from '../assets/logoDark.png';
  * korisnika, pa deljivi linkovi na pojedinačnu sekciju nemaju kome da trebaju.
  */
 
-type Sekcija = 'PREGLED' | 'PORUDZBINE' | 'MENI' | 'LOYALTY' | 'PROMO' | 'KORISNICI' | 'ZAPOSLENI' | 'RADNO_VREME';
+type Sekcija = 'PREGLED' | 'PORUDZBINE' | 'MENI' | 'KARTICA' | 'PROMO' | 'KORISNICI' | 'ZAPOSLENI' | 'RADNO_VREME';
 
 const SEKCIJE: { kljuc: Sekcija; naziv: string; Ikona: typeof Grafikon }[] = [
     { kljuc: 'PREGLED', naziv: 'PREGLED', Ikona: Grafikon },
     { kljuc: 'PORUDZBINE', naziv: 'PORUDŽBINE', Ikona: Priznanica },
     { kljuc: 'MENI', naziv: 'MENI', Ikona: Klose },
-    { kljuc: 'LOYALTY', naziv: 'LOYALTY', Ikona: Zvezda },
+    { kljuc: 'KARTICA', naziv: 'PEČAT-KARTICA', Ikona: Zvezda },
     { kljuc: 'PROMO', naziv: 'PROMO KODOVI', Ikona: Kupon },
     { kljuc: 'KORISNICI', naziv: 'KORISNICI', Ikona: Ljudi },
     { kljuc: 'ZAPOSLENI', naziv: 'ZAPOSLENI', Ikona: Osoba },
@@ -78,6 +79,7 @@ export default function AdminPanel() {
                     : sekcija === 'KORISNICI' ? <AdminKorisnici />
                     : sekcija === 'PORUDZBINE' ? <AdminPorudzbine />
                     : sekcija === 'PREGLED' ? <AdminPregled />
+                    : sekcija === 'KARTICA' ? <AdminKartica />
                     : <Uskoro naziv={SEKCIJE.find(s => s.kljuc === sekcija)!.naziv} />}
             </main>
         </div>

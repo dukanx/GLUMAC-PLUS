@@ -5,12 +5,15 @@ import Ucitavanje, { NatpisDugmeta } from '../Ucitavanje';
 import { sadrzi } from '../../utils/tekst';
 import { useAuth } from '../../context/AuthContext';
 import * as api from '../../api/korisnici';
+import * as karticaApi from '../../api/kartica';
+import type { PecatiGosta } from '../../types/kartica';
+import { brojPecata } from '../../utils/kartica';
 import { ApiError } from '../../api/client';
 import { useSekcija } from './kes';
 import styles from './Admin.module.css';
 
 /**
- * Admin → Korisnici: svi nalozi, ispravka bodova i blokiranje.
+ * Admin → Korisnici: svi nalozi, ispravka pečata i blokiranje.
  *
  * Blokiranje je jedini način da se gostu oduzme pristup — spuštanje uloge tu ne
  * pomaže jer gost nema ulogu koju bi izgubio. Blokada važi odmah, i za već
@@ -23,7 +26,14 @@ export default function AdminKorisnici() {
     const [pretraga, setPretraga] = useState('');
     const [samoGosti, setSamoGosti] = useState(false);
     const [uToku, setUToku] = useState<number | null>(null);
-    const [bodoviZa, setBodoviZa] = useState<api.Korisnik | null>(null);
+    const [pecatiZa, setPecatiZa] = useState<api.Korisnik | null>(null);
+
+    // Zaseban poziv: spisak korisnika koristi i sekcija Zaposleni, kojoj pečati ne trebaju.
+    const pecati = useSekcija<PecatiGosta[]>('pecati', karticaApi.getPecatiGostiju, []);
+    const pecataOd = useMemo(
+        () => new Map(pecati.podaci.map(p => [p.korisnikId, p.pecata])),
+        [pecati.podaci]
+    );
 
     const prikazani = useMemo(() => svi
         .filter(k => !samoGosti || k.uloga === 'KORISNIK')
@@ -76,6 +86,7 @@ export default function AdminKorisnici() {
             </header>
 
             {greska && <p className={styles.greska}>{greska}</p>}
+            {pecati.greska && <p className={styles.greska}>Pečati nisu učitani. {pecati.greska}</p>}
 
             {ucitava ? (
                 <Ucitavanje tekst="učitavam korisnike" />
@@ -90,8 +101,7 @@ export default function AdminKorisnici() {
                             <thead>
                                 <tr>
                                     <th className={styles.th}>korisnik</th>
-                                    <th className={`${styles.th} ${styles.desno}`}>bodovi</th>
-                                    <th className={`${styles.th} ${styles.desno}`}>nivo</th>
+                                    <th className={`${styles.th} ${styles.desno}`}>pečati</th>
                                     <th className={`${styles.th} ${styles.desno}`}>status</th>
                                     <th className={`${styles.th} ${styles.desno}`}>akcije</th>
                                 </tr>
@@ -113,10 +123,7 @@ export default function AdminKorisnici() {
                                                 <span className={styles.mail}>{k.email}</span>
                                             </td>
                                             <td className={`${styles.td} ${styles.desno}`}>
-                                                <b>{Math.round(k.brojBodova)}</b>
-                                            </td>
-                                            <td className={`${styles.td} ${styles.desno}`}>
-                                                <span className={styles.alergeni}>{k.loyaltyNivo ?? '—'}</span>
+                                                <b>{pecati.ucitava || pecati.greska ? '—' : pecataOd.get(k.id) ?? 0}</b>
                                             </td>
                                             <td className={`${styles.td} ${styles.desno}`}>
                                                 <span className={k.blokiran ? styles.tagNe : styles.tagDa}>
@@ -127,12 +134,12 @@ export default function AdminKorisnici() {
                                                 <button
                                                     type="button"
                                                     className={styles.akcija}
-                                                    onClick={() => setBodoviZa(k)}
-                                                    disabled={radi}
+                                                    style={{ marginRight: 16 }}
+                                                    onClick={() => setPecatiZa(k)}
+                                                    disabled={radi || pecati.ucitava || !!pecati.greska}
                                                 >
-                                                    bodovi
+                                                    pečati
                                                 </button>
-                                                <span className={styles.akcijaSep}>·</span>
                                                 <button
                                                     type="button"
                                                     className={styles.akcijaTiha}
@@ -164,22 +171,27 @@ export default function AdminKorisnici() {
                 </>
             )}
 
-            {bodoviZa && (
-                <BodoviModal
-                    korisnik={bodoviZa}
-                    onZatvori={() => setBodoviZa(null)}
-                    onSacuvano={nov => { zameni(nov); setBodoviZa(null); }}
+            {pecatiZa && (
+                <PecatiModal
+                    korisnik={pecatiZa}
+                    trenutno={pecataOd.get(pecatiZa.id) ?? 0}
+                    onZatvori={() => setPecatiZa(null)}
+                    onSacuvano={novo => {
+                        pecati.zapamti(prev => [...prev.filter(p => p.korisnikId !== novo.korisnikId), novo]);
+                        setPecatiZa(null);
+                    }}
                 />
             )}
         </div>
     );
 }
 
-/** Ispravka bodova. Šalje se promena, pa polje prima i negativan broj. */
-function BodoviModal({ korisnik, onZatvori, onSacuvano }: {
+/** Ispravka pečata. Šalje se promena, pa polje prima i negativan broj. */
+function PecatiModal({ korisnik, trenutno, onZatvori, onSacuvano }: {
     korisnik: api.Korisnik;
+    trenutno: number;
     onZatvori: () => void;
-    onSacuvano: (k: api.Korisnik) => void;
+    onSacuvano: (p: PecatiGosta) => void;
 }) {
     const [unos, setUnos] = useState('');
     const [salje, setSalje] = useState(false);
@@ -193,16 +205,15 @@ function BodoviModal({ korisnik, onZatvori, onSacuvano }: {
 
     const promena = Number(unos);
     const ispravan = unos !== '' && unos !== '-' && Number.isFinite(promena) && promena !== 0;
-    const trenutno = Math.round(korisnik.brojBodova);
     const novoStanje = trenutno + (ispravan ? promena : 0);
 
     const sacuvaj = async () => {
-        if (!ispravan) return setGreska('Unesi koliko bodova dodaješ ili oduzimaš.');
-        if (novoStanje < 0) return setGreska(`Korisnik ima ${trenutno} bodova, ne može se oduzeti ${Math.abs(promena)}.`);
+        if (!ispravan) return setGreska('Unesi koliko pečata dodaješ ili oduzimaš.');
+        if (novoStanje < 0) return setGreska(`Gost ima ${brojPecata(trenutno)}, ne može se oduzeti ${Math.abs(promena)}.`);
         setSalje(true);
         setGreska('');
         try {
-            onSacuvano(await api.promeniBodove(korisnik.id, promena));
+            onSacuvano(await karticaApi.ispraviPecate(korisnik.id, promena));
         } catch (e) {
             setGreska(e instanceof ApiError ? (e.body?.message ?? 'Nije uspelo.') : 'Server ne odgovara.');
             setSalje(false);
@@ -222,20 +233,16 @@ function BodoviModal({ korisnik, onZatvori, onSacuvano }: {
                 <span className={styles.modalTape} />
                 <button type="button" className={styles.modalZatvori} onClick={onZatvori} aria-label="Zatvori">✕</button>
 
-                <span className={styles.eyeb}>ispravka bodova</span>
+                <span className={styles.eyeb}>ispravka pečata</span>
                 <h2 className={styles.modalNaslov}>{korisnik.ime}</h2>
 
                 <div className={styles.polja}>
                     <p className={styles.stanje}>
-                        <b>{trenutno}</b> <span className={styles.stanjeTiho}>
-                            {trenutno === 1 ? 'bod' : 'bodova'}
-                        </span>
-                        <span className={styles.stanjeTiho}> · </span>
-                        <b>{korisnik.loyaltyNivo ?? 'bez nivoa'}</b>
+                        <b>{brojPecata(trenutno)}</b> <span className={styles.stanjeTiho}>slobodno</span>
                     </p>
 
                     <label className={styles.polje}>
-                        <span className={styles.lab}>koliko dodaješ ili oduzimaš (npr. 50 ili −20)</span>
+                        <span className={styles.lab}>koliko dodaješ ili oduzimaš (npr. 1 ili −1)</span>
                         <input
                             className={styles.unos}
                             value={unos}
@@ -249,14 +256,15 @@ function BodoviModal({ korisnik, onZatvori, onSacuvano }: {
 
                     {ispravan && (
                         <p className={styles.info} style={{ marginTop: 0 }}>
-                            posle ispravke: <b>{novoStanje}</b> bodova
-                            {novoStanje < 0 && ' — ne može ispod nule'}
+                            {novoStanje < 0
+                                ? 'ne može ispod nule'
+                                : <>posle ispravke: <b>{brojPecata(novoStanje)}</b></>}
                         </p>
                     )}
 
                     <p className={styles.napomena}>
-                        Nivo se preračunava po istom pravilu kao pri poručivanju, pa može i da padne ako se
-                        bodovi smanje.
+                        Oduzimaju se samo slobodni pečati, od poslednjeg upisanog. Potrošeni ostaju uz
+                        porudžbinu u kojoj je gratis palačinka.
                     </p>
                 </div>
 

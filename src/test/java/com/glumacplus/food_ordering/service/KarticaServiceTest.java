@@ -4,6 +4,7 @@ import com.glumacplus.food_ordering.config.KarticaPravila;
 import com.glumacplus.food_ordering.model.*;
 import com.glumacplus.food_ordering.repository.KorisnikRepository;
 import com.glumacplus.food_ordering.repository.PecatRepository;
+import com.glumacplus.food_ordering.repository.PorudzbinaRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,12 +34,13 @@ class KarticaServiceTest {
 
     @Mock PecatRepository pecatRepo;
     @Mock KorisnikRepository korisnikRepo;
+    @Mock PorudzbinaRepository porudzbinaRepo;
 
     KarticaService service;
 
     @BeforeEach
     void setUp() {
-        service = new KarticaService(pecatRepo, korisnikRepo, new KarticaPravila(5, 400, 700),
+        service = new KarticaService(pecatRepo, porudzbinaRepo, korisnikRepo, new KarticaPravila(5, 400, 700),
                 Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneId.of("UTC")));
     }
 

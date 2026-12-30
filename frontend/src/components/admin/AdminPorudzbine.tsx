@@ -12,7 +12,7 @@ import styles from './Admin.module.css';
  *
  * Panel zaposlenog (`/panel`) vodi porudžbine uživo; ovde se traži šta je bilo.
  * Zato se ništa ne menja — status je posle preuzimanja završno stanje, a
- * pogrešno dodeljeni bodovi se ispravljaju u sekciji Korisnici.
+ * pogrešno dodeljeni pečati se ispravljaju u sekciji Korisnici.
  *
  * Filtriranje ide na backendu jer je rezultat straničen: sečenje u pregledaču
  * dalo bi pogrešan broj strana.
@@ -139,7 +139,7 @@ export default function AdminPorudzbine() {
                 const t = String(v ?? '');
                 return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
             };
-            const zaglavlje = ['broj', 'datum', 'kupac', 'status', 'nacin', 'stavke', 'osnovica', 'popust', 'naplaceno', 'napomena'];
+            const zaglavlje = ['broj', 'datum', 'kupac', 'status', 'nacin', 'stavke', 'osnovica', 'gratis', 'naplaceno', 'napomena'];
             const redovi = sve.content.map(p => {
                 const osnovica = p.originalnaCena ?? p.ukupanIznos;
                 return [
@@ -148,7 +148,7 @@ export default function AdminPorudzbine() {
                     p.korisnikIme ?? '',
                     STATUS_LABELA[p.status],
                     tipLabela(p.tipPorudzbine),
-                    p.stavke.map(s => `${s.kolicina}x ${s.nazivProizvoda}`).join(' | '),
+                    p.stavke.map(s => `${s.kolicina}x ${s.nazivProizvoda}${s.gratis ? ' (gratis)' : ''}`).join(' | '),
                     Math.round(osnovica),
                     Math.round(osnovica - p.ukupanIznos),
                     Math.round(p.ukupanIznos),
@@ -352,7 +352,7 @@ export default function AdminPorudzbine() {
                                                                 <li key={i} className={styles.stavka}>
                                                                     <span className={styles.stavkaKol}>{s.kolicina}×</span>
                                                                     <span>
-                                                                        {s.nazivProizvoda}
+                                                                        {s.nazivProizvoda}{s.gratis && ' (gratis)'}
                                                                         {s.dodaci && s.dodaci.length > 0 && (
                                                                             <span className={styles.dodaci}>
                                                                                 {' + '}
@@ -375,7 +375,7 @@ export default function AdminPorudzbine() {
                                                             )}
                                                             {popust > 0 && (
                                                                 <p className={styles.detaljRed}>
-                                                                    <span>popust</span> <b>−{Math.round(popust)}</b>
+                                                                    <span>{p.stavke.some(s => s.gratis) ? 'gratis' : 'popust'}</span> <b>−{Math.round(popust)}</b>
                                                                 </p>
                                                             )}
                                                             <p className={styles.detaljRed}>
