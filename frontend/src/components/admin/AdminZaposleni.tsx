@@ -205,7 +205,7 @@ export default function AdminZaposleni() {
                     {porukaDodavanja && <p className={styles.info}>{porukaDodavanja}</p>}
 
                     <p className={styles.info}>
-                        Uklanjanje pristupa vraća nalog na običnog gosta — porudžbine i bodovi ostaju.
+                        Uklanjanje pristupa vraća nalog na običnog gosta — porudžbine i pečati ostaju.
                         Nalog se ne briše.
                     </p>
                 </>

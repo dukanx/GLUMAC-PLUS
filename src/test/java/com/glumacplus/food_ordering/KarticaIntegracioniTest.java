@@ -18,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +54,7 @@ class KarticaIntegracioniTest {
 
     private Korisnik gost;
     private Korisnik radnik;
+    private Korisnik admin;
     private Long palacinka;   // 600, može gratis
     private Long skupa;       // 800, preko granice
     private Long dodatak;     // 120
@@ -62,6 +64,7 @@ class KarticaIntegracioniTest {
         when(radnoVremeService.jeOtvorenoSada()).thenReturn(true);
         gost = korisnik(Uloga.KORISNIK);
         radnik = korisnik(Uloga.ZAPOSLENI);
+        admin = korisnik(Uloga.ADMIN);
         palacinka = proizvod("Slatke", "600");
         skupa = proizvod("Slane", "800");
         dodatak = proizvod("Dodaci", "120");
@@ -178,6 +181,74 @@ class KarticaIntegracioniTest {
                 .getBody().get("pecat").asBoolean());
     }
 
+    @Test
+    void adminDodajeIOduzimaPecate() {
+        dodajPecate(1);
+        String putanja = "/api/kartica/gosti/" + gost.getId();
+
+        ResponseEntity<JsonNode> dodato = posalji(HttpMethod.PATCH, putanja, "{\"promena\":5}", admin);
+        assertEquals(6, dodato.getBody().get("pecata").asInt());
+        proveriKarticu(1, 1);
+
+        posalji(HttpMethod.PATCH, putanja, "{\"promena\":-2}", admin);
+        proveriKarticu(4, 0);
+
+        assertEquals(HttpStatus.BAD_REQUEST,
+                posalji(HttpMethod.PATCH, putanja, "{\"promena\":-5}", admin).getStatusCode(), "nema toliko");
+        assertEquals(HttpStatus.BAD_REQUEST,
+                posalji(HttpMethod.PATCH, putanja, "{\"promena\":21}", admin).getStatusCode(), "previše odjednom");
+        assertEquals(HttpStatus.FORBIDDEN,
+                posalji(HttpMethod.PATCH, putanja, "{\"promena\":5}", gost).getStatusCode(), "gost sebi ne može");
+        assertEquals(HttpStatus.FORBIDDEN,
+                posalji(HttpMethod.PATCH, putanja, "{\"promena\":5}", radnik).getStatusCode(), "ni radnik");
+        proveriKarticu(4, 0);
+    }
+
+    /**
+     * Period je u dalekoj prošlosti da ga ne dotaknu porudžbine drugih testova.
+     * Povratak je druga porudžbina u roku od 30 dana, ali ne istog dana.
+     */
+    @Test
+    void pregledBrojiPovratke() {
+        LocalDateTime dan = LocalDateTime.of(2020, 3, 1, 12, 0);
+        Korisnik vratioSe = korisnik(Uloga.KORISNIK);
+        preuzeta(vratioSe, dan);
+        preuzeta(vratioSe, dan.plusDays(30));
+        Korisnik istiDan = korisnik(Uloga.KORISNIK);
+        preuzeta(istiDan, dan);
+        preuzeta(istiDan, dan.plusHours(1));
+        Korisnik kasno = korisnik(Uloga.KORISNIK);
+        preuzeta(kasno, dan);
+        preuzeta(kasno, dan.plusDays(31));
+        Korisnik stariGost = korisnik(Uloga.KORISNIK);
+        preuzeta(stariGost, dan.minusDays(40));
+        preuzeta(stariGost, dan);
+
+        JsonNode mart = posalji(HttpMethod.GET, "/api/kartica/pregled?od=2020-03-01&do=2020-03-10", null, admin).getBody();
+        assertEquals(3, mart.get("prviPut").asInt(), "stari gost nije nov");
+        assertEquals(1, mart.get("vratiliSe").asInt());
+        assertEquals(0, mart.get("prerano").asInt());
+
+        assertEquals(HttpStatus.FORBIDDEN, posalji(HttpMethod.GET,
+                "/api/kartica/pregled?od=2020-03-01&do=2020-03-10", null, radnik).getStatusCode());
+    }
+
+    /** Gost od danas još nije imao kad da se vrati, pa ne kvari procenat. */
+    @Test
+    void danasnjiGostJePreranoAGratisSeSabira() {
+        String danas = "/api/kartica/pregled?od=" + LocalDate.now() + "&do=" + LocalDate.now().plusDays(1);
+        JsonNode pre = posalji(HttpMethod.GET, danas, null, admin).getBody();
+
+        dodajPecate(5);
+        preuzmi(naruci(stavka(palacinka, true), stavka(palacinka, false)));
+
+        JsonNode posle = posalji(HttpMethod.GET, danas, null, admin).getBody();
+        assertEquals(1, posle.get("prerano").asInt() - pre.get("prerano").asInt());
+        assertEquals(0, posle.get("prviPut").asInt());
+        assertEquals(1, posle.get("gratisPalacinki").asInt() - pre.get("gratisPalacinki").asInt());
+        assertEquals(600, posle.get("poklonjeno").asInt() - pre.get("poklonjeno").asInt());
+    }
+
     /** Poslednja odbrana je u bazi, nezavisno od servisa. */
     @Test
     void bazaOdbijaDrugiPecatZaIstuPorudzbinu() {
@@ -238,6 +309,15 @@ class KarticaIntegracioniTest {
         JsonNode k = posalji(HttpMethod.GET, "/api/kartica", null, gost).getBody();
         assertEquals(pecata, k.get("pecata").asInt(), "pečata na kartici");
         assertEquals(gratisPalacinki, k.get("gratisPalacinki").asInt(), "gratis palačinki");
+    }
+
+    private void preuzeta(Korisnik k, LocalDateTime kad) {
+        Porudzbina p = new Porudzbina(new BigDecimal("500"));
+        p.setOriginalnaCena(new BigDecimal("500"));
+        p.setKorisnik(k);
+        p.setDatum(kad);
+        p.setStatus(StatusPorudzbine.REALIZOVANA);
+        porudzbinaRepo.save(p);
     }
 
     private void dodajPecate(int broj) {

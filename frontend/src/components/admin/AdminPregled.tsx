@@ -3,6 +3,7 @@ import Ucitavanje from '../Ucitavanje';
 import * as api from '../../api/analitika';
 import type { Dan } from '../../api/analitika';
 import { useSekcija } from './kes';
+import { dinara, uPolje } from './format';
 import styles from './Admin.module.css';
 
 /**
@@ -22,17 +23,11 @@ const PRAZNO: api.Pregled = {
     topProizvodi: [], poDanima: [],
 };
 
-/** `yyyy-MM-dd` iz lokalnog datuma (ne preko ISO, da vremenska zona ne pomeri dan). */
-const uPolje = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
 /** `2026-08-01` → `Date` u lokalnoj zoni; `new Date(string)` bi ga pročitao kao UTC. */
 const izPolja = (s: string) => {
     const [g, m, d] = s.split('-').map(Number);
     return new Date(g, m - 1, d);
 };
-
-const dinara = (n: number) => Math.round(n).toLocaleString('sr-RS');
 
 const kratakDatum = (s: string) =>
     izPolja(s).toLocaleDateString('sr-Latn-RS', { day: 'numeric', month: 'numeric' });
@@ -120,7 +115,7 @@ export default function AdminPregled() {
                         <Kpi oznaka="porudžbina" vrednost={String(podaci.brojPorudzbina)}
                              jedinica={podaci.brojPorudzbina === 0 ? 'nijedna' : 'preuzeto'} />
                         <Kpi oznaka="prosečna korpa" vrednost={dinara(podaci.prosecnaKorpa)} jedinica="RSD" />
-                        <Kpi oznaka="dato kroz popust" vrednost={dinara(podaci.popust)} jedinica="RSD" />
+                        <Kpi oznaka="poklonjeno na karticu" vrednost={dinara(podaci.popust)} jedinica="RSD" />
                     </div>
 
                     <Stubici dani={podaci.poDanima} />
@@ -197,7 +192,7 @@ export default function AdminPregled() {
 }
 
 /** Jedan krupan broj sa oznakom — ono što se prvo gleda. */
-function Kpi({ oznaka, vrednost, jedinica, istaknuto }: {
+export function Kpi({ oznaka, vrednost, jedinica, istaknuto }: {
     oznaka: string; vrednost: string; jedinica: string; istaknuto?: boolean;
 }) {
     return (

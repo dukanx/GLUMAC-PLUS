@@ -139,6 +139,86 @@ public interface PorudzbinaRepository extends JpaRepository<Porudzbina, Long>, J
                                  @Param("od") LocalDateTime od,
                                  @Param("doVremena") LocalDateTime doVremena);
 
+    /**
+     * Koliko gostiju ima svoju prvu preuzetu porudžbinu u periodu.
+     *
+     * @param status status koji se broji (REALIZOVANA)
+     * @param od početak perioda, uključivo
+     * @param doVremena kraj perioda, ISKLJUČIVO
+     * @return broj gostiju
+     */
+    @Query("""
+            select count(p)
+            from Porudzbina p
+            where p.status = :status
+              and p.datum >= :od
+              and p.datum < :doVremena
+              and not exists (
+                  select 1 from Porudzbina ranija
+                  where ranija.korisnik = p.korisnik
+                    and ranija.status = :status
+                    and ranija.id < p.id)
+            """)
+    long gostijuPrviPut(@Param("status") StatusPorudzbine status,
+                        @Param("od") LocalDateTime od,
+                        @Param("doVremena") LocalDateTime doVremena);
+
+    /**
+     * Koliko se gostiju iz {@link #gostijuPrviPut} vratilo u zadatom roku.
+     *
+     * <p>Druga porudžbina istog dana se ne broji: to je najčešće piće uz već
+     * naručenu palačinku, a ne novi dolazak.</p>
+     *
+     * @param rokDana koliko dana posle prve porudžbine se gleda
+     * @return broj gostiju
+     */
+    @Query("""
+            select count(p)
+            from Porudzbina p
+            where p.status = :status
+              and p.datum >= :od
+              and p.datum < :doVremena
+              and not exists (
+                  select 1 from Porudzbina ranija
+                  where ranija.korisnik = p.korisnik
+                    and ranija.status = :status
+                    and ranija.id < p.id)
+              and exists (
+                  select 1 from Porudzbina kasnija
+                  where kasnija.korisnik = p.korisnik
+                    and kasnija.status = :status
+                    and cast(kasnija.datum as LocalDate) > cast(p.datum as LocalDate)
+                    and kasnija.datum <= p.datum + :rokDana day)
+            """)
+    long gostijuKojiSuSeVratili(@Param("status") StatusPorudzbine status,
+                                @Param("od") LocalDateTime od,
+                                @Param("doVremena") LocalDateTime doVremena,
+                                @Param("rokDana") int rokDana);
+
+    /**
+     * Gratis palačinke u periodu: koliko ih je i koliko vrede po ceni iz menija.
+     *
+     * @return projekcija; {@code vrednost} je {@code null} ako ih nije bilo
+     */
+    @Query("""
+            select count(s) as broj, sum(s.cena) as vrednost
+            from StavkaPorudzbine s
+            where s.gratis = true
+              and s.porudzbina.status = :status
+              and s.porudzbina.datum >= :od
+              and s.porudzbina.datum < :doVremena
+            """)
+    GratisProjekcija gratisZaPeriod(@Param("status") StatusPorudzbine status,
+                                    @Param("od") LocalDateTime od,
+                                    @Param("doVremena") LocalDateTime doVremena);
+
+    /** Zbir gratis palačinki; imena se poklapaju sa aliasima u upitu. */
+    interface GratisProjekcija {
+        long getBroj();
+
+        BigDecimal getVrednost();
+    }
+
     /** Jedan red sažetka smene; imena se poklapaju sa aliasima u upitu. */
     interface SmenaProjekcija {
         BigDecimal getPromet();
