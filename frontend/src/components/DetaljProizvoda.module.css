@@ -301,14 +301,6 @@
     font-weight: 400;
 }
 
-.popustNapomena {
-    font-family: var(--font-cav);
-    font-size: 18px;
-    color: var(--rust);
-    display: block;
-    margin-top: -2px;
-}
-
 .akcije {
     display: flex;
     align-items: center;

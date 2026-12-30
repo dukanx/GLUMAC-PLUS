@@ -8,6 +8,8 @@ export interface Proizvod {
     dostupan?: boolean;
     nedostupanRazlog?: RazlogNedostupnosti | null;
     ukus?: Ukus | null;
+    /** Palačinka može da bude gratis sa pečat-kartice (računa server, po kategoriji). */
+    palacinka?: boolean;
     alergeniNazivi?: string[];
     // ID-jevi alergena — admin forma njima označava već izabrane.
     alergeniIds?: number[];

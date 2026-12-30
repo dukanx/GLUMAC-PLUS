@@ -7,7 +7,7 @@ import { TIP_LABELE, type TipPorudzbine } from '../types/porudzbina';
 import type { Proizvod } from '../types/proizvod';
 import { Kanta, Srce } from '../components/Doodle';
 import { NatpisDugmeta } from '../components/Ucitavanje';
-import { cenaSaPopustom, zaokruzi } from '../utils/korpa';
+import { zaokruzi } from '../utils/korpa';
 import * as omiljeneApi from '../api/omiljene';
 import type { Omiljena } from '../api/omiljene';
 import * as proizvodiApi from '../api/proizvodi';
@@ -24,9 +24,8 @@ const PIN_BOJE = [
 
 /* ─── Modal "ponovi porudžbinu" ──────────────────────────── */
 
-function PonoviModal({ omiljena, popust, ukupno, sazetak, nedostupni, onZatvori, onUspeh }: {
+function PonoviModal({ omiljena, ukupno, sazetak, nedostupni, onZatvori, onUspeh }: {
     omiljena: Omiljena;
-    popust: number;
     ukupno: number;
     /** Sažetak stavki sa dodacima — pravi ga kartica, jer ona zna dostupnost. */
     sazetak: string;
@@ -39,8 +38,6 @@ function PonoviModal({ omiljena, popust, ukupno, sazetak, nedostupni, onZatvori,
     const [napomena, setNapomena] = useState('');
     const [loading, setLoading] = useState(false);
     const [greska, setGreska] = useState('');
-
-    const zaPlacanje = cenaSaPopustom(ukupno, popust);
 
     const ponovi = async () => {
         setLoading(true);
@@ -117,11 +114,9 @@ function PonoviModal({ omiljena, popust, ukupno, sazetak, nedostupni, onZatvori,
                 </div>
 
                 <div className={styles.modalCena}>
-                    {popust > 0 && <span className={styles.modalPopust}>sa popustom −{popust}%</span>}
                     <span>
-                        {popust > 0 && <span className={styles.cenaS}>{ukupno.toLocaleString('sr-RS')} </span>}
                         <span className={styles.cenaV} style={{ fontSize: 34 }}>
-                            {zaPlacanje.toLocaleString('sr-RS')}<span className={styles.rsd}>RSD</span>
+                            {ukupno.toLocaleString('sr-RS')}<span className={styles.rsd}>RSD</span>
                         </span>
                     </span>
                 </div>
@@ -145,10 +140,9 @@ function PonoviModal({ omiljena, popust, ukupno, sazetak, nedostupni, onZatvori,
 
 /* ─── Papirić omiljene ───────────────────────────────────── */
 
-function Papiric({ o, proizvodiMap, popust, pinIndex, onPonovi, onObrisi, brisanje }: {
+function Papiric({ o, proizvodiMap, pinIndex, onPonovi, onObrisi, brisanje }: {
     o: Omiljena;
     proizvodiMap: Map<number, Proizvod>;
-    popust: number;
     pinIndex: number;
     onPonovi: (o: Omiljena, ukupno: number, sazetak: string, nedostupni: string[]) => void;
     onObrisi: (id: number) => void;
@@ -183,7 +177,6 @@ function Papiric({ o, proizvodiMap, popust, pinIndex, onPonovi, onObrisi, brisan
         };
     });
     const ukupno = zaokruzi(stavkeSaCenom.reduce((sum, s) => sum + s.iznos, 0));
-    const zaPlacanje = cenaSaPopustom(ukupno, popust);
     const imaNedostupnih = stavkeSaCenom.some(s => !s.dostupno || s.dodaci.some(d => !d.dostupno));
     const rot = (o.id % 3) - 1; // -1, 0, 1 → blaga rotacija
 
@@ -281,9 +274,8 @@ function Papiric({ o, proizvodiMap, popust, pinIndex, onPonovi, onObrisi, brisan
 
             <div className={styles.papiricDno}>
                 <span>
-                    {popust > 0 && <span className={styles.cenaS}>{ukupno.toLocaleString('sr-RS')} </span>}
                     <span className={styles.cenaV}>
-                        {zaPlacanje.toLocaleString('sr-RS')}<span className={styles.rsd}>RSD</span>
+                        {ukupno.toLocaleString('sr-RS')}<span className={styles.rsd}>RSD</span>
                     </span>
                 </span>
                 <button
@@ -301,7 +293,7 @@ function Papiric({ o, proizvodiMap, popust, pinIndex, onPonovi, onObrisi, brisan
 /* ─── Glavni page ────────────────────────────────────────── */
 
 export default function OmiljenePage() {
-    const { korisnik, token, popust } = useAuth();
+    const { korisnik, token } = useAuth();
     const { postaviAktivnu } = useAktivnaPorudzbina();
 
     const [omiljene, setOmiljene] = useState<Omiljena[]>([]);
@@ -412,7 +404,6 @@ export default function OmiljenePage() {
                                     key={o.id}
                                     o={o}
                                     proizvodiMap={proizvodiMap}
-                                    popust={popust}
                                     pinIndex={i}
                                     onPonovi={(om, ukupno, sazetak, nedostupni) =>
                                         setPonoviModal({ o: om, ukupno, sazetak, nedostupni })}
@@ -429,7 +420,6 @@ export default function OmiljenePage() {
                 {ponoviModal && (
                     <PonoviModal
                         omiljena={ponoviModal.o}
-                        popust={popust}
                         ukupno={ponoviModal.ukupno}
                         sazetak={ponoviModal.sazetak}
                         nedostupni={ponoviModal.nedostupni}

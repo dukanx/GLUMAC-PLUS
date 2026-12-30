@@ -4,10 +4,8 @@ import com.glumacplus.food_ordering.dto.*;
 import com.glumacplus.food_ordering.model.*;
 import com.glumacplus.food_ordering.repository.KorisnikRepository;
 import com.glumacplus.food_ordering.util.FilterPorudzbina;
-import com.glumacplus.food_ordering.util.LoyaltyNivo;
 import com.glumacplus.food_ordering.util.Novac;
 import com.glumacplus.food_ordering.util.Tekst;
-import com.glumacplus.food_ordering.repository.LoyaltyProgramRepository;
 import com.glumacplus.food_ordering.repository.PorudzbinaRepository;
 import com.glumacplus.food_ordering.repository.ProizvodRepository;
 import com.glumacplus.food_ordering.repository.SmenaStanjeRepository;
@@ -27,18 +25,18 @@ import jakarta.persistence.criteria.Root;
 import jakarta.persistence.criteria.Subquery;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
  * Servis za upravljanje porudžbinama: kreiranje, pregled, promenu statusa,
- * otkazivanje, dodelu loyalty bodova i pečate na pečat-kartici.
+ * otkazivanje i pečate na pečat-kartici.
  *
  * @author Nikola Dukić
  * @version 1.0
@@ -61,7 +59,6 @@ public class PorudzbinaService {
     private final PorudzbinaRepository porudzbinaRepo;
     private final ProizvodRepository proizvodRepo;
     private final KorisnikRepository korisnikRepo;
-    private final LoyaltyProgramRepository loyaltyRepo;
     private final NotifikacijaService notifikacijaService;
     private final RadnoVremeService radnoVremeService;
     private final SmenaStanjeRepository smenaStanjeRepo;
@@ -74,18 +71,16 @@ public class PorudzbinaService {
      * @param porudzbinaRepo repozitorijum porudžbina
      * @param proizvodRepo repozitorijum proizvoda
      * @param korisnikRepo repozitorijum korisnika
-     * @param loyaltyRepo repozitorijum loyalty programa
      * @param notifikacijaService servis notifikacija
      * @param radnoVremeService servis radnog vremena (provera da li je otvoreno)
      * @param smenaStanjeRepo repozitorijum stanja smene (ručna pauza)
      * @param karticaService servis pečat-kartice
      * @param appClock sat aplikacije (za vreme porudžbine)
      */
-    public PorudzbinaService(PorudzbinaRepository porudzbinaRepo, ProizvodRepository proizvodRepo, KorisnikRepository korisnikRepo, LoyaltyProgramRepository loyaltyRepo, NotifikacijaService notifikacijaService, RadnoVremeService radnoVremeService, SmenaStanjeRepository smenaStanjeRepo, KarticaService karticaService, Clock appClock){
+    public PorudzbinaService(PorudzbinaRepository porudzbinaRepo, ProizvodRepository proizvodRepo, KorisnikRepository korisnikRepo, NotifikacijaService notifikacijaService, RadnoVremeService radnoVremeService, SmenaStanjeRepository smenaStanjeRepo, KarticaService karticaService, Clock appClock){
         this.porudzbinaRepo = porudzbinaRepo;
         this.proizvodRepo = proizvodRepo;
         this.korisnikRepo = korisnikRepo;
-        this.loyaltyRepo = loyaltyRepo;
         this.notifikacijaService = notifikacijaService;
         this.radnoVremeService = radnoVremeService;
         this.smenaStanjeRepo = smenaStanjeRepo;
@@ -208,8 +203,8 @@ public class PorudzbinaService {
 
     /**
      * Kreira novu porudžbinu za trenutno prijavljenog korisnika. Proverava
-     * radno vreme i broj porudžbina u toku, računa originalnu cenu i cenu sa
-     * loyalty popustom.
+     * radno vreme i broj porudžbina u toku, računa punu cenu i iznos za naplatu
+     * (bez gratis palačinke sa pečat-kartice).
      *
      * <p>Ako je kupac već napravio porudžbinu sa istim ključem zahteva, vraća se
      * ta porudžbina i ne pravi se nova. To pokriva dupli klik i ponovno slanje
@@ -300,18 +295,12 @@ public class PorudzbinaService {
         // Osnovica je zbir već zaokruženih linija, pa je i sama ceo dinar.
         por.setOriginalnaCena(Novac.zaokruzi(ukIznos));
 
-        double popust = 0.0;
-        if (trenutniKorisnik.getLoyaltyProgram() != null) {
-            popust = trenutniKorisnik.getLoyaltyProgram().getPopust();
-        }
-
-        // Zaokružuje se FINALNA cena, popust se nikad ne računa zasebno — inače
-        // `originalnaCena = ukupanIznos + popust` ne bi važilo. Isto pravilo je i
-        // na frontendu (utils/korpa.ts), pa korpa i račun uvek pokazuju isti broj.
+        // originalnaCena je puna cena, ukupanIznos ono što se naplaćuje. Razlika je
+        // vrednost gratis palačinke, pa se kasnije zna koliko je poklonjeno.
         BigDecimal zaNaplatu = gratisIznos == null
                 ? por.getOriginalnaCena()
                 : por.getOriginalnaCena().subtract(gratisIznos);
-        por.setUkupanIznos(Novac.saPopustom(zaNaplatu, popust));
+        por.setUkupanIznos(zaNaplatu);
         por = porudzbinaRepo.save(por);
 
         // Posle upisa, jer pečat pamti ID porudžbine u kojoj je potrošen. Red
@@ -347,15 +336,14 @@ public class PorudzbinaService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Nemate pravo pristupa ovoj porudžbini!");
         }
 
-        return PorudzbinaMapper.toViewDto(p);
-
-
+        PorudzbinaViewDto dto = PorudzbinaMapper.toViewDto(p);
+        dto.setPecat(!karticaService.donelePecat(List.of(id)).isEmpty());
+        return dto;
     }
 
     /**
      * Menja status porudžbine uz validaciju dozvoljenih prelaza. Pri prelasku
-     * u {@link StatusPorudzbine#REALIZOVANA} korisniku se dodeljuju loyalty
-     * bodovi, po potrebi podiže loyalty nivo, i upisuje pečat na karticu. Pri
+     * u {@link StatusPorudzbine#REALIZOVANA} upisuje se pečat na karticu, a pri
      * prelasku u {@link StatusPorudzbine#OTKAZANA} vraćaju se pečati potrošeni
      * na gratis palačinku. Šalje odgovarajuće notifikacije.
      *
@@ -376,38 +364,6 @@ public class PorudzbinaService {
 
         validateStatusTransition(p.getStatus(), noviStatus);
 
-        boolean loyaltyLevelUp = false;
-        String noviNivoNaziv = null;
-        int dodeljeniBodovi = 0;
-
-        if (p.getStatus() != StatusPorudzbine.REALIZOVANA && noviStatus == StatusPorudzbine.REALIZOVANA) {
-
-            Korisnik k = korisnikRepo.findById(p.getKorisnikId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Korisnik nije pronađen!"));
-
-            int noviBodovi = p.getUkupanIznos()
-                    .divide(BigDecimal.valueOf(100), 0, RoundingMode.DOWN)
-                    .intValue();
-            k.setBrojBodova(k.getBrojBodova() + noviBodovi);
-            dodeljeniBodovi = noviBodovi;
-
-            // Isto pravilo koristi i ručna ispravka bodova u KorisnikService.
-            Optional<LoyaltyProgram> sadasnji = LoyaltyNivo.odredi(loyaltyRepo.findAll(), k.getBrojBodova());
-
-            LoyaltyProgram prethodniNivo = k.getLoyaltyProgram();
-            if (sadasnji.isPresent()) {
-                LoyaltyProgram nivo = sadasnji.get();
-                if (prethodniNivo == null || !prethodniNivo.getId().equals(nivo.getId())) {
-                    k.setLoyaltyProgram(nivo);
-                    loyaltyLevelUp = true;
-                    noviNivoNaziv = nivo.getNivo();
-                }
-            }
-
-
-            korisnikRepo.save(k);
-        }
-
         p.setStatus(noviStatus);
         porudzbinaRepo.save(p);
         // Odmah u bazu, pre pečata: ako je neko u međuvremenu promenio istu
@@ -415,8 +371,9 @@ public class PorudzbinaService {
         // duplom dodiru prvo upisivao drugi pečat i pukao na UNIQUE, kao 500.
         porudzbinaRepo.flush();
 
+        boolean dobioPecat = false;
         if (noviStatus == StatusPorudzbine.REALIZOVANA) {
-            karticaService.dodeliPecat(p);
+            dobioPecat = karticaService.dodeliPecat(p);
         } else if (noviStatus == StatusPorudzbine.OTKAZANA) {
             karticaService.vratiPecate(p);
         }
@@ -436,21 +393,13 @@ public class PorudzbinaService {
                     String.format("Vaša porudžbina #%d je otkazana.", p.getId())
             );
         } else if (noviStatus == StatusPorudzbine.REALIZOVANA) {
-            String poruka = dodeljeniBodovi > 0
-                    ? String.format("Vaša porudžbina #%d je preuzeta. Hvala! Osvojili ste %d bodova.", p.getId(), dodeljeniBodovi)
+            String poruka = dobioPecat
+                    ? String.format("Vaša porudžbina #%d je preuzeta. Hvala! Stigao vam je pečat na kartici.", p.getId())
                     : String.format("Vaša porudžbina #%d je preuzeta. Hvala!", p.getId());
             notifikacijaService.createForUser(
                     p.getKorisnikId(),
                     NotifikacijaTip.PORUDZBINA_ZAVRSENA,
                     poruka
-            );
-        }
-
-        if (loyaltyLevelUp && noviNivoNaziv != null) {
-            notifikacijaService.createForUser(
-                    p.getKorisnikId(),
-                    NotifikacijaTip.LOYALTY_LEVEL_UP,
-                    String.format("Čestitamo! Prešli ste u loyalty nivo: %s.", noviNivoNaziv)
             );
         }
     }
@@ -529,8 +478,16 @@ public class PorudzbinaService {
 
         Pageable pageable = PageRequest.of(pageNo, pageSize, Sort.by(Sort.Direction.DESC, "id"));
 
-        return porudzbinaRepo.findByKorisnik_Id(korisnik.getId(), pageable)
-                .map(PorudzbinaMapper::toViewDto);
+        Page<Porudzbina> strana = porudzbinaRepo.findByKorisnik_Id(korisnik.getId(), pageable);
+
+        // Jedan upit za celu stranu, umesto po jedan za svaku porudžbinu.
+        Set<Long> saPecatom = karticaService.donelePecat(strana.map(Porudzbina::getId).getContent());
+
+        return strana.map(p -> {
+            PorudzbinaViewDto dto = PorudzbinaMapper.toViewDto(p);
+            dto.setPecat(saPecatom.contains(p.getId()));
+            return dto;
+        });
     }
 
     /**

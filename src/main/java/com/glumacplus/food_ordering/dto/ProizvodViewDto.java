@@ -17,6 +17,8 @@ public class ProizvodViewDto {
     private String nedostupanRazlog;
     /** Ukus proizvoda (SLATKO/SLANO) — za poklapanje dodataka; {@code null} gde nije primenljiv. */
     private String ukus;
+    /** Da li je proizvod palačinka; samo palačinka može da bude gratis na pečat-kartici. */
+    private boolean palacinka;
     private List<String> alergeniNazivi = new ArrayList<>();
     /** ID-jevi alergena — admin forma njima označava već izabrane, bez poklapanja po nazivu. */
     private List<Long> alergeniIds = new ArrayList<>();
@@ -46,6 +48,8 @@ public class ProizvodViewDto {
     public void setDostupan(boolean dostupan) { this.dostupan = dostupan; }
     public String getNedostupanRazlog() { return nedostupanRazlog; }
     public void setNedostupanRazlog(String nedostupanRazlog) { this.nedostupanRazlog = nedostupanRazlog; }
+    public boolean isPalacinka() { return palacinka; }
+    public void setPalacinka(boolean palacinka) { this.palacinka = palacinka; }
     public String getUkus() { return ukus; }
     public void setUkus(String ukus) { this.ukus = ukus; }
     public List<Long> getAlergeniIds() { return alergeniIds; }

@@ -866,6 +866,12 @@
     font-weight: 700;
 }
 
+/* Mora da se vidi iz daljine: ova palačinka se sprema, ali se ne naplaćuje. */
+.gratis {
+    color: var(--rust);
+    letter-spacing: .04em;
+}
+
 /* Dodaci uz stavku — uvučeni ispod naziva, dovoljno krupni da se pročitaju
    sa razdaljine tableta u kuhinji. */
 .dodaci {
@@ -948,30 +954,10 @@
 }
 
 /* Popust — bitan za kasu (radnica unosi isti %) */
-.popustBlok {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-}
-
-.popustBadge {
-    font-family: var(--font-mono);
-    font-weight: 700;
-    font-size: 17px;
-    color: #fff;
-    background: var(--rust);
-    padding: 3px 11px;
-    border-radius: var(--wob);
-    letter-spacing: -.01em;
-    white-space: nowrap;
-}
-
-.punaCena {
-    font-family: var(--font-mono);
+.gratisNapomena {
+    font-family: var(--font-body);
     font-size: 14px;
-    color: var(--ink55);
-    text-decoration: line-through;
-    white-space: nowrap;
+    color: var(--ink70);
 }
 
 .akcije {

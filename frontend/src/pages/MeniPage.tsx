@@ -1,18 +1,19 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useCart } from '../context/CartContext';
-import { useAuth } from '../context/AuthContext';
+import { useKartica } from '../context/KarticaContext';
 import styles from './MeniPage.module.css';
 import ProizvodKartica from '../components/ProizvodKartica';
 import MeniSkeleton from '../components/MeniSkeleton';
 import MiniKorpa from '../components/MiniKorpa';
 import DetaljProizvoda from '../components/DetaljProizvoda';
-import { Zvezda } from '../components/Doodle';
 import { Tackice } from '../components/Ucitavanje';
 import { useRadnoVreme } from '../hooks/useRadnoVreme';
 import { TIP_DODACI, uPonudi, type Proizvod } from '../types/proizvod';
 import { prefetchDodatke } from '../hooks/useDodaci';
 import { sadrzi } from '../utils/tekst';
+import { brojPecata } from '../utils/kartica';
 import * as proizvodiApi from '../api/proizvodi';
 import deliveryDoodle from '../assets/DeliveryDoodle.png';
 
@@ -26,7 +27,7 @@ const GLOVO_URL = 'https://glovoapp.com/en/rs/belgrade/stores/glumac-plus-beg';
 // ── Komponenta ─────────────────────────────────────────────────────────────
 export default function MeniPage() {
     const { dodaj, kolicinaProizvoda, smanjiPoslednju } = useCart();
-    const { korisnik, popust } = useAuth();
+    const { pravila, kartica } = useKartica();
     const { raspored, danasKljuc, loading: radnoVremeLoading, imaPodataka } = useRadnoVreme();
 
     const [proizvodi, setProizvodi] = useState<Proizvod[]>([]);
@@ -95,14 +96,12 @@ export default function MeniPage() {
                 <h1 className={styles.naslov}>Meni</h1>
                 <p className={styles.podnaslov}>lično preuzimanje</p>
                 <div className={styles.infoTagovi}>
-                    {korisnik && popust > 0 && (
-                        <span className={styles.loyBan}>
-                            <Zvezda size={15} strokeWidth={2.6} style={{ color: 'var(--rust)' }} />
-                            <span>
-                                <b>{korisnik.loyaltyNivo}</b> — popust{' '}
-                                <b style={{ color: 'var(--rust)' }}>{popust}%</b>
-                            </span>
-                        </span>
+                    {pravila && kartica && (
+                        <Link to="/loyalty" className={styles.loyBan}>
+                            {kartica.gratisPalacinki > 0
+                                ? <>kartica je puna, <b>palačinka do {pravila.najvisaCena} RSD je gratis</b></>
+                                : <>još <b>{brojPecata(kartica.pecataZaGratis - kartica.pecata)}</b> do gratis palačinke</>}
+                        </Link>
                     )}
                     <span className={styles.dostavaRed}>
                         <img src={deliveryDoodle} alt="dostava" className={styles.dostDoodleMeni} />
@@ -246,7 +245,6 @@ export default function MeniPage() {
             {/* Detalj proizvoda — popup / bottom sheet */}
             <DetaljProizvoda
                 proizvod={detalj}
-                popust={popust}
                 onDodaj={(p, kolicina, dodaci) => dodaj(p, kolicina, dodaci)}
                 onZatvori={() => setDetalj(null)}
             />

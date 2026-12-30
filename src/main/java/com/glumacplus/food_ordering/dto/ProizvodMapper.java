@@ -20,6 +20,7 @@ public class ProizvodMapper {
         dto.setDostupan(p.isDostupan());
         dto.setNedostupanRazlog(p.getNedostupanRazlog() != null ? p.getNedostupanRazlog().name() : null);
         dto.setUkus(p.getUkus() != null ? p.getUkus().name() : null);
+        dto.setPalacinka(p.jePalacinka());
         dto.setAlergeniNazivi(
                 p.getAlergeni().stream()
                         .map(alergen -> alergen.getNaziv())

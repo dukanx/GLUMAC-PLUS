@@ -108,8 +108,9 @@
     transform: rotate(-1deg);
 }
 
-.loyBanSivo {
-    color: var(--ink40);
+.loyBan b {
+    font-weight: 600;
+    color: var(--rust);
 }
 
 /* ── Info traka: adresa · telefon · radno vreme ── */

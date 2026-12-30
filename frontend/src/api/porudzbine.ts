@@ -11,6 +11,8 @@ export interface DodatakZahtev {
 export interface StavkaZahtev {
     proizvodId: number;
     kolicina: number;
+    /** Gratis palačinka sa pečat-kartice; količina je tada 1. */
+    gratis?: boolean;
     dodaci?: DodatakZahtev[];
 }
 

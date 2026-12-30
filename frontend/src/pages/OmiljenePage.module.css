@@ -483,12 +483,6 @@
     border-top: 2px dashed var(--ink12);
 }
 
-.modalPopust {
-    font-family: var(--font-cav);
-    font-size: 20px;
-    color: var(--rust);
-}
-
 .modalGreska {
     font-family: var(--font-cav);
     font-size: 17px;

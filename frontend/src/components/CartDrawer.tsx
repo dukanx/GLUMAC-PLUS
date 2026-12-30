@@ -4,6 +4,7 @@ import { useCart } from '../context/CartContext';
 import { TIP_LABELE, type TipPorudzbine } from '../types/porudzbina';
 import { cenaStavke } from '../utils/korpa';
 import { usePorucivanje } from '../hooks/usePorucivanje';
+import { GratisRacun, GratisUzStavku } from './GratisIzbor';
 import { NatpisDugmeta } from './Ucitavanje';
 import styles from './CartDrawer.module.css';
 
@@ -19,7 +20,7 @@ export default function CartDrawer() {
         tipPorudzbine, setTipPorudzbine,
         napomena, setNapomena,
         porucivanjeUToku, uspesno, greska,
-        popust, ukupnaCena, zaPlacanje, popustIznos,
+        ukupnaCena, zaPlacanje,
         naruci,
     } = usePorucivanje({ zatvori: zatvoriDrawer });
 
@@ -149,6 +150,7 @@ export default function CartDrawer() {
                                                     <span className={styles.rsd}>RSD</span>
                                                 </span>
                                             </div>
+                                            <GratisUzStavku stavka={item} />
                                         </motion.div>
                                     ))}
                                 </AnimatePresence>
@@ -191,17 +193,12 @@ export default function CartDrawer() {
                                         />
                                     </div>
 
-                                    {popust > 0 && (
-                                        <div className={styles.popustRed}>
-                                            <span>loyalty popust ({popust}%)</span>
-                                            <span>−{popustIznos} RSD</span>
-                                        </div>
-                                    )}
+                                    <GratisRacun klasaReda={styles.popustRed} />
 
                                     <div className={styles.ukupnoRed}>
                                         <span className={styles.ukupnoLab}>UKUPNO</span>
                                         <span>
-                                            {popust > 0 && (
+                                            {zaPlacanje < ukupnaCena && (
                                                 <span className={styles.ukupnoStaro}>{ukupnaCena}</span>
                                             )}
                                             <span className={styles.ukupnoVrednost}>

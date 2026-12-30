@@ -101,14 +101,13 @@ function PorudzbinaKartica({ p, azurira, onPrihvati, onSpremno, onPreuzeto, onOt
     const [stavkeProsirene, setStavkeProsirene] = useState(false);
 
     const PRIKAZI_STAVKI = 3;
-    const sveStavke = p.stavke ?? [];
+    // Gratis stavka ide prva, da ne ostane skrivena iza „+ još" kad se naplaćuje.
+    const sveStavke = [...(p.stavke ?? [])].sort((a, b) => Number(!!b.gratis) - Number(!!a.gratis));
     const vidljiveStavke = stavkeProsirene ? sveStavke : sveStavke.slice(0, PRIKAZI_STAVKI);
     const skrivenoStavki = sveStavke.length - PRIKAZI_STAVKI;
 
-    // Popust (za kasu — radnica mora da unese isti %). Izvedeno iz pune vs. konačne cene.
-    const popustProcenat = p.originalnaCena != null && p.originalnaCena > p.ukupanIznos
-        ? Math.round((1 - p.ukupanIznos / p.originalnaCena) * 100)
-        : 0;
+    // Gratis palačinka sa pečat-kartice: radnik je sprema, ali je ne naplaćuje.
+    const imaGratis = sveStavke.some(s => s.gratis);
 
     const potvrdiCustom = () => {
         const v = Number(customVreme);
@@ -150,7 +149,10 @@ function PorudzbinaKartica({ p, azurira, onPrihvati, onSpremno, onPreuzeto, onOt
                     <li key={i} className={styles.stavka}>
                         <span className={styles.stavkaKolicina}>{s.kolicina}×</span>
                         <span className={styles.stavkaTelo}>
-                            <span className={styles.stavkaNaziv}>{s.nazivProizvoda}</span>
+                            <span className={styles.stavkaNaziv}>
+                                {s.nazivProizvoda}
+                                {s.gratis && <strong className={styles.gratis}> GRATIS</strong>}
+                            </span>
                             {/* Dodaci moraju biti čitljivi — po njima se sprema porudžbina. */}
                             {s.dodaci && s.dodaci.length > 0 && (
                                 <span className={styles.dodaci}>
@@ -189,13 +191,8 @@ function PorudzbinaKartica({ p, azurira, onPrihvati, onSpremno, onPreuzeto, onOt
                     <span className={styles.ukupno}>
                         {p.ukupanIznos.toLocaleString('sr-RS')}<span className={styles.rsd}>RSD</span>
                     </span>
-                    {popustProcenat > 0 && (
-                        <span className={styles.popustBlok}>
-                            <span className={styles.popustBadge}>popust −{popustProcenat}%</span>
-                            <span className={styles.punaCena}>
-                                puna {p.originalnaCena!.toLocaleString('sr-RS')}
-                            </span>
-                        </span>
+                    {imaGratis && (
+                        <span className={styles.gratisNapomena}>za naplatu, gratis je već oduzeto</span>
                     )}
                 </div>
 

@@ -1,7 +1,9 @@
 import { motion, AnimatePresence } from 'motion/react';
 import { Link } from 'react-router-dom';
 import { useAktivnaPorudzbina } from '../context/AktivnaPorudzbinaContext';
+import { useKartica } from '../context/KarticaContext';
 import { tipLabela } from '../types/porudzbina';
+import { brojPecata } from '../utils/kartica';
 import { Klose } from './Doodle';
 import { Tackice } from './Ucitavanje';
 import styles from './StatusPorudzbine.module.css';
@@ -42,6 +44,7 @@ export default function StatusPorudzbine() {
         pracene, izabranaId,
         pracenjeOtvoreno, otvoriPracenje, zatvoriPracenje,
     } = useAktivnaPorudzbina();
+    const { kartica } = useKartica();
 
     const porudzbina = pracene.find(p => p.porudzbinaId === izabranaId) ?? null;
     const preostaloMin = porudzbina?.preostaloMin ?? null;
@@ -152,13 +155,21 @@ export default function StatusPorudzbine() {
                             </div>
                         )}
 
+                        {preuzeta && porudzbina?.pecat && kartica && (
+                            <p className={styles.pecat}>
+                                {kartica.gratisPalacinki > 0
+                                    ? 'Stigao ti je pečat i kartica je puna: sledeća palačinka je gratis!'
+                                    : `Stigao ti je pečat! Još ${brojPecata(kartica.pecataZaGratis - kartica.pecata)} do gratis palačinke.`}
+                            </p>
+                        )}
+
                         {porudzbina && porudzbina.stavke.length > 0 && !otkazana && (
                             <div className={styles.stavke}>
                                 {porudzbina.stavke.map((s, i) => (
                                     <div key={i} className={styles.stavka}>
                                         <div className={styles.stavkaGlava}>
                                             <span className={styles.stavkaKol}>{s.kolicina}×</span>
-                                            <span>{s.nazivProizvoda}</span>
+                                            <span>{s.nazivProizvoda}{s.gratis && <b> (gratis)</b>}</span>
                                         </div>
                                         {s.dodaci && s.dodaci.length > 0 && (
                                             <div className={styles.dodaci}>

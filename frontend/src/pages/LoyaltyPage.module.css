@@ -1,4 +1,4 @@
-/* Loyalty — bioskopska ulaznica + put nivoa (dizajn: Loyalty 2a/3a). */
+/* Pečat-kartica u obliku bioskopske ulaznice (dizajn: Loyalty 2a/3a). */
 
 .stranica {
     min-height: 100vh;
@@ -39,11 +39,6 @@
     max-width: 48ch;
 }
 
-.heroLedeDrugi::before {
-    content: "·";
-    margin: 0 8px;
-}
-
 /* ── Ulaznica ── */
 .ulaznicaWrap {
     max-width: 920px;
@@ -81,13 +76,6 @@
     padding: 30px 34px 26px;
 }
 
-.ulazGlava {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 14px;
-}
-
 .ulazLabela {
     font-family: var(--font-hand);
     font-weight: 700;
@@ -96,51 +84,19 @@
     color: var(--ink55);
 }
 
-.ulazNap {
-    font-family: var(--font-cav);
-    font-size: 19px;
-    color: var(--ink55);
-}
-
-.ulazImeRed {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-    margin-top: 14px;
-}
-
 .ulazIme {
     font-family: var(--font-hand);
     font-weight: 700;
     font-size: clamp(40px, 4.5vw, 58px);
     line-height: .95;
     letter-spacing: .02em;
-    margin: 0;
+    margin: 14px 0 0;
     text-transform: uppercase;
 }
 
 .ulazImeGost {
     composes: ulazIme;
     color: var(--ink40);
-}
-
-.tren {
-    font-family: var(--font-hand);
-    font-weight: 700;
-    font-size: 34px;
-    letter-spacing: .05em;
-    text-transform: uppercase;
-    color: #fff;
-    background: var(--ink);
-    padding: 7px 26px 4px;
-    /* ručno-crtani "žig" oblik — bez ravnog okvira */
-    border-radius: 255px 14px 235px 14px / 16px 235px 14px 255px;
-    border: 0;
-    display: inline-block;
-    align-self: center;
-    transform: rotate(-1.5deg);
-    box-shadow: 0 5px 14px hsl(22 30% 14% / .26);
 }
 
 .ulazStats {
@@ -161,48 +117,11 @@
     padding-left: 0;
 }
 
-/* Bodovi — broj + labela jedno pored drugog */
-.bodoviRed {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.bodoviLabela {
-    font-family: var(--font-cav);
-    font-size: 19px;
-    color: var(--ink55);
-    line-height: 1.05;
-}
-
-.bodoviLabela b {
-    font-weight: 600;
-    color: var(--ink);
-    font-size: 1.1em;
-}
-
 .statB {
     font-family: var(--font-hand);
     font-weight: 700;
     font-size: 40px;
     line-height: 1;
-}
-
-.statBVeliki {
-    composes: statB;
-    font-size: 58px;
-    color: var(--rust);
-}
-
-.statBSivi {
-    composes: statB;
-    font-size: 48px;
-    color: var(--ink40);
-}
-
-.statRsd {
-    font-size: .5em;
-    color: var(--ink55);
 }
 
 .statL {
@@ -211,9 +130,8 @@
     color: var(--ink55);
 }
 
-.statL b {
-    font-weight: 600;
-    color: var(--ink);
+.polja {
+    margin-top: 20px;
 }
 
 /* Desni kupon ulaznice */
@@ -227,7 +145,7 @@
     background: repeating-linear-gradient(0deg, transparent, transparent 8px, hsl(22 30% 14% / .03) 8px, hsl(22 30% 14% / .03) 16px);
 }
 
-/* Glava kupona — "sledeći nivo" blok, podignut i poravnat desno */
+/* Glava kupona: koliko još do gratis palačinke, ili da je kartica puna */
 .kuponGlava {
     text-align: left;
     margin-top: -6px;
@@ -260,37 +178,11 @@
     margin-top: 2px;
 }
 
-.kuponTekst {
-    font-family: var(--font-cav);
-    font-size: 20px;
-    color: var(--ink70);
-    line-height: 1.3;
-}
-
-.prTraka {
-    height: 18px;
-    border: 3px solid var(--ink);
-    border-radius: var(--wob);
-    position: relative;
-    overflow: hidden;
-    margin-bottom: 6px;
-    background: var(--paper);
-}
-
-.prFill {
-    position: absolute;
-    inset: 2px auto 2px 2px;
-    background: repeating-linear-gradient(-55deg, var(--rust), var(--rust) 5px, hsl(14 65% 44% / .65) 5px, hsl(14 65% 44% / .65) 10px);
-    border-radius: inherit;
-}
-
 .kuponJos {
+    display: block;
+    margin-top: 10px;
     font-family: var(--font-cav);
     font-size: 19px;
-}
-
-.kuponJos b {
-    color: var(--rust);
 }
 
 .naruci {
@@ -351,157 +243,9 @@
     margin: 0;
 }
 
-.kSekcNap {
-    font-family: var(--font-cav);
-    font-size: 19px;
-    color: var(--ink55);
-    margin-left: 16px;
-}
-
-/* Put nivoa sa žigovima */
-.nivoi {
-    display: grid;
-    grid-template-columns: repeat(var(--nivoi-cols, 4), 1fr);
-    gap: 0;
-    margin-top: 40px;
-    position: relative;
-}
-
-.nivoiLinija {
-    position: absolute;
-    top: 26px;
-    left: 12%;
-    width: 76%;
-    height: 20px;
-}
-
-.nivoWrap {
-    position: relative;
-}
-
-.nivo {
-    text-align: center;
-    position: relative;
-}
-
-.nivoTi {
-    composes: nivo;
-    transform: translateY(-8px);
-}
-
-.zig {
-    width: 54px;
-    height: 54px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 2px solid var(--ink);
-    border-radius: var(--wob);
-    background: var(--ink);
-    color: var(--paper);
-    font-family: var(--font-hand);
-    font-weight: 700;
-    font-size: 24px;
-    padding-top: 3px;
-}
-
-.zigTi {
-    composes: zig;
-    width: 66px;
-    height: 66px;
-    background: var(--rust);
-    border-color: var(--rust);
-    color: #fff;
-    font-size: 26px;
-    box-shadow: 0 0 0 8px hsl(14 65% 44% / .15);
-}
-
-.zigBuduci {
-    composes: zig;
-    background: var(--paper2);
-    border-color: var(--ink40);
-    color: var(--ink55);
-    font-family: var(--font-cav);
-    font-size: 18px;
-    padding-top: 0;
-}
-
-.nivoNaz {
-    font-family: var(--font-hand);
-    font-weight: 700;
-    font-size: 27px;
-    letter-spacing: .04em;
-    margin: 12px 0 2px;
-    text-transform: uppercase;
-    color: var(--ink70);
-}
-
-.nivoNazTi {
-    composes: nivoNaz;
-    font-size: 29px;
-    color: var(--rust);
-}
-
-.nivoNazBuduci {
-    composes: nivoNaz;
-    color: var(--ink55);
-}
-
-.nivoPrag {
-    font-family: var(--font-cav);
-    font-size: 18px;
-    color: var(--ink55);
-    display: block;
-}
-
-/* Trenutni nivo — blago pulsira prsten (osećaj "dostignutog") */
-@keyframes zigPuls {
-    0%, 100% { box-shadow: 0 0 0 8px hsl(14 65% 44% / .16); }
-    50% { box-shadow: 0 0 0 15px hsl(14 65% 44% / .04); }
-}
-
-.zigTi {
-    animation: zigPuls 2.4s ease-in-out infinite;
-}
-
-/* Hover na nivo karticama (samo desktop) */
-@media (hover: hover) and (min-width: 901px) {
-    .nivo, .nivoTi {
-        transition: transform .2s ease;
-    }
-
-    .nivo:hover {
-        transform: translateY(-7px);
-    }
-
-    .nivoTi:hover {
-        transform: translateY(-14px) rotate(-2deg);
-    }
-}
-
-/* Kako radi */
-.kakoRadi {
-    border: 2px dashed var(--ink20);
-    border-radius: 12px;
-    padding: 18px 24px;
-    margin-top: 36px;
-    display: flex;
-    gap: 30px;
-    align-items: flex-start;
-}
-
-.kakoRadiNaslov {
-    font-family: var(--font-hand);
-    font-weight: 700;
-    font-size: 22px;
-    letter-spacing: .06em;
-    white-space: nowrap;
-    padding-top: 2px;
-}
-
 .kakoRadiLista {
     list-style: none;
-    margin: 0;
+    margin: 22px 0 0;
     padding: 0;
     display: flex;
     flex-direction: column;
@@ -536,24 +280,6 @@
     letter-spacing: .02em;
 }
 
-/* CTA na dnu */
-.dnoCta {
-    display: flex;
-    justify-content: center;
-    gap: 16px;
-    align-items: center;
-    margin-top: 56px;
-    border-top: 2px dashed var(--ink20);
-    padding-top: 34px;
-    flex-wrap: wrap;
-}
-
-.dnoCtaTekst {
-    font-family: var(--font-cav);
-    font-size: 21px;
-    color: var(--ink70);
-}
-
 /* ── Poslednje aktivnosti ── */
 .aktRed {
     display: flex;
@@ -586,6 +312,8 @@
 }
 
 .aktBodovi {
+    text-align: right;
+    line-height: 1.05;
     font-family: var(--font-hand);
     font-weight: 700;
     font-size: 24px;
@@ -607,31 +335,6 @@
     padding: 12px 4px;
 }
 
-/* Papirić "tvoj popust te čeka" */
-.popustPapiric {
-    background: #fff;
-    box-shadow: 0 10px 30px hsl(22 30% 14% / .12);
-    padding: 20px 22px 18px;
-    margin-top: 30px;
-    transform: rotate(-.6deg);
-}
-
-.popustPapiricEyeb {
-    font-family: var(--font-cav);
-    font-size: 20px;
-    color: var(--rust);
-    display: block;
-}
-
-.popustPapiricNaslov {
-    font-family: var(--font-hand);
-    font-weight: 700;
-    font-size: 26px;
-    letter-spacing: .04em;
-    display: block;
-    margin: 4px 0 0;
-}
-
 /* ── Mobilni ── */
 @media (max-width: 900px) {
     .hero {
@@ -641,15 +344,6 @@
     .heroLede {
         font-size: 19px;
         margin-top: 8px;
-    }
-
-    /* Drugi deo ("popust se primenjuje…") ide u novi red ispod */
-    .heroLedeDrugi {
-        display: block;
-    }
-
-    .heroLedeDrugi::before {
-        content: none;
     }
 
     .ulaznicaWrap {
@@ -676,36 +370,12 @@
         gap: 14px 18px;
     }
 
-    /* Bodovi — zaseban, istaknut red preko cele širine */
-    .ulazStat:first-child {
-        flex-basis: 100%;
-        border-left: 0;
-        padding-left: 0;
-        padding-bottom: 14px;
-        border-bottom: 2px dashed var(--ink20);
-    }
-
-    /* Preostala dva — u zajedničkom redu ispod */
     .ulazStat {
-        flex: 1;
         padding-left: 18px;
-    }
-
-    .ulazStat:nth-child(2) {
-        border-left: 0;
-        padding-left: 0;
     }
 
     .statB {
         font-size: 30px;
-    }
-
-    .statBSivi {
-        font-size: 40px;
-    }
-
-    .statBVeliki {
-        font-size: 52px;
     }
 
     .sadrzaj,
@@ -713,68 +383,5 @@
         grid-template-columns: 1fr;
         gap: 40px;
         padding-top: 28px;
-    }
-
-    .nivoi {
-        grid-template-columns: 1fr;
-        gap: 0;
-        margin-top: 10px;
-    }
-
-    .nivoiLinija {
-        display: none;
-    }
-
-    .nivo,
-    .nivoTi {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        text-align: left;
-        padding: 10px 2px;
-        border-bottom: 2px dotted var(--ink12);
-        transform: none;
-    }
-
-    .nivoTi {
-        background: #fff;
-        box-shadow: 0 8px 22px hsl(22 30% 14% / .1);
-        transform: rotate(-.4deg);
-        padding: 12px 10px;
-        border-bottom: 0;
-    }
-
-    .zig {
-        width: 38px;
-        height: 38px;
-        font-size: 16px;
-        flex-shrink: 0;
-    }
-
-    .zigTi {
-        width: 42px;
-        height: 42px;
-        font-size: 18px;
-    }
-
-    .zigBuduci {
-        font-size: 15px;
-    }
-
-    .nivoNaz,
-    .nivoNazTi,
-    .nivoNazBuduci {
-        margin: 0;
-        font-size: 22px;
-        flex: 1;
-    }
-
-    .nivoPrag {
-        display: inline;
-    }
-
-    .kakoRadi {
-        flex-direction: column;
-        gap: 6px;
     }
 }

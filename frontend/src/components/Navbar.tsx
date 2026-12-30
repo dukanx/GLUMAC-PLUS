@@ -5,10 +5,13 @@ import logoDark from '../assets/logoDark.png';
 import gpBlack from '../assets/GPblackNOBG.png';
 import styles from './Navbar.module.css';
 import { useAuth } from '../context/AuthContext';
+import { useKartica } from '../context/KarticaContext';
+import { brojPecata } from '../utils/kartica';
 import { Srce, Odjava, Hamburger, Profil } from './Doodle';
 
 export default function Navbar() {
-    const { korisnik, popust, logout } = useAuth();
+    const { korisnik, logout } = useAuth();
+    const { kartica } = useKartica();
     const { pathname } = useLocation();
     const jeHome = pathname === '/';
     // Admin panel ima svoj sidebar preko cele visine — gornja traka bi mu smetala.
@@ -103,7 +106,7 @@ export default function Navbar() {
                     ) : (
                         <>
                             <NavLink to="/meni" className={navKlasa}>Meni</NavLink>
-                            <NavLink to="/loyalty" className={navKlasa}>Loyalty</NavLink>
+                            <NavLink to="/loyalty" className={navKlasa}>Kartica</NavLink>
                             {korisnik && (
                                 <NavLink to="/istorija" className={navKlasa}>Porudžbine</NavLink>
                             )}
@@ -131,9 +134,11 @@ export default function Navbar() {
                                 <div className={styles.drop}>
                                     <div className={styles.dropHead}>
                                         <span className={styles.dropIme}>{korisnik.ime}</span>
-                                        {korisnik.loyaltyNivo && (
+                                        {!jeZaposleni && kartica && (
                                             <span className={styles.dropNivo}>
-                                                {korisnik.loyaltyNivo.toLowerCase()}{popust > 0 ? ` · −${popust}%` : ''}
+                                                {kartica.gratisPalacinki > 0
+                                                    ? 'gratis palačinka te čeka'
+                                                    : `${brojPecata(kartica.pecata)} od ${kartica.pecataZaGratis}`}
                                             </span>
                                         )}
                                     </div>
@@ -200,7 +205,7 @@ export default function Navbar() {
                                 </span>
                             </NavLink>
                             <NavLink to="/loyalty" className={mobKlasa} onClick={zatvori}>
-                                Loyalty
+                                Kartica
                                 <span className={styles.mobIko}>
                                     <svg viewBox="0 0 60 60" fill="none"><path d="M30 6 L 34 24 L 52 28 L 34 33 L 30 52 L 26 33 L 8 28 L 26 24 Z" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" /></svg>
                                 </span>

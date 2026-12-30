@@ -18,7 +18,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Pečat-kartica: dodela pečata, trošenje na gratis palačinku i vraćanje kad se
@@ -82,6 +84,19 @@ public class KarticaService {
         }
         pecatRepo.save(new Pecat(porudzbina.getKorisnik(), porudzbina, LocalDateTime.now(appClock)));
         return true;
+    }
+
+    /**
+     * Koje od zadatih porudžbina su donele pečat, za prikaz u istoriji. Čita se
+     * iz pečata, a ne računa iz iznosa, da istorija ostane tačna i kad se
+     * najmanji iznos promeni.
+     *
+     * @param porudzbinaIds identifikatori porudžbina
+     * @return identifikatori onih koje su donele pečat
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> donelePecat(Collection<Long> porudzbinaIds) {
+        return porudzbinaIds.isEmpty() ? Set.of() : pecatRepo.nadjiPorudzbineSaPecatom(porudzbinaIds);
     }
 
     /**

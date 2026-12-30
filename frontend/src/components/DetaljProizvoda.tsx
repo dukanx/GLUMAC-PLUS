@@ -8,7 +8,6 @@ import styles from './DetaljProizvoda.module.css';
 
 interface Props {
     proizvod: Proizvod | null;
-    popust: number;
     onDodaj: (proizvod: Proizvod, kolicina: number, dodaci: DodatakKorpe[]) => void;
     onZatvori: () => void;
 }
@@ -18,7 +17,7 @@ interface Props {
  * (popup na desktopu, bottom sheet na mobilnom). Alergeni i izbor dodataka
  * žive ovde, red u meniju ostaje čist. ESC / klik van zatvara.
  */
-export default function DetaljProizvoda({ proizvod, popust, onDodaj, onZatvori }: Props) {
+export default function DetaljProizvoda({ proizvod, onDodaj, onZatvori }: Props) {
     const [kolicina, setKolicina] = useState(1);
     const [izabrani, setIzabrani] = useState<number[]>([]);
 
@@ -68,8 +67,7 @@ export default function DetaljProizvoda({ proizvod, popust, onDodaj, onZatvori }
     const toggleDodatak = (id: number) =>
         setIzabrani(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
 
-    // Cena po jedinici uključuje izabrane dodatke. Bez popusta — on se primenjuje
-    // jednom na ukupan iznos u korpi, kao i na kasi.
+    // Cena po jedinici uključuje izabrane dodatke.
     const cena = proizvod ? zaokruzi(cenaJedinice(proizvod, izabraniDodaci)) : 0;
 
     return (
@@ -165,11 +163,6 @@ export default function DetaljProizvoda({ proizvod, popust, onDodaj, onZatvori }
                                 <span className={styles.cena}>
                                     {cena}<span className={styles.rsd}>RSD</span>
                                 </span>
-                                {popust > 0 && (
-                                    <span className={styles.popustNapomena}>
-                                        tvoj popust −{popust}% ide na ukupan račun
-                                    </span>
-                                )}
                             </span>
                             <span className={styles.akcije}>
                                 <span className={styles.qty}>
