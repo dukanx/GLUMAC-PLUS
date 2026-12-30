@@ -30,7 +30,7 @@ class NotifikacijaTest {
 
     @Test
     void testSetKorisnik() {
-        Korisnik k = new Korisnik("Nikola", "nikola@gmail.com", "loz", 0, Uloga.KORISNIK);
+        Korisnik k = new Korisnik("Nikola", "nikola@gmail.com", "loz", Uloga.KORISNIK);
         n.setKorisnik(k);
         assertEquals("Nikola", n.getKorisnik().getIme());
     }

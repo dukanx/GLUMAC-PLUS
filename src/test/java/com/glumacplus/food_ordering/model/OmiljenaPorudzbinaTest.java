@@ -58,7 +58,7 @@ class OmiljenaPorudzbinaTest {
 
     @Test
     void testSetKorisnik() {
-        Korisnik k = new Korisnik("Nikola", "nikola@gmail.com", "loz", 0, Uloga.KORISNIK);
+        Korisnik k = new Korisnik("Nikola", "nikola@gmail.com", "loz", Uloga.KORISNIK);
         op.setKorisnik(k);
         assertEquals("Nikola", op.getKorisnik().getIme());
     }

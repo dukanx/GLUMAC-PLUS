@@ -47,7 +47,7 @@ class AuthenticationServiceTest {
     void testAuthenticateUspesnoVracaToken() {
         AuthenticationRequest request = new AuthenticationRequest("korisnik@gmail.com", "lozinka123");
 
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "kodirano", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "kodirano", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         when(authenticationManager.authenticate(any())).thenReturn(mock(Authentication.class));
@@ -85,7 +85,7 @@ class AuthenticationServiceTest {
     @Test
     void testAuthenticateUspehBriseBrojacNeuspeha() {
         AuthenticationRequest request = new AuthenticationRequest("korisnik@gmail.com", "lozinka123");
-        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "kodirano", 0, Uloga.KORISNIK);
+        Korisnik korisnik = new Korisnik("Nikola", "korisnik@gmail.com", "kodirano", Uloga.KORISNIK);
         korisnik.setId(1L);
 
         when(authenticationManager.authenticate(any())).thenReturn(mock(Authentication.class));

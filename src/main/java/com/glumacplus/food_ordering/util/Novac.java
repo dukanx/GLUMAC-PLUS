@@ -28,23 +28,4 @@ public final class Novac {
     public static BigDecimal zaokruzi(BigDecimal iznos) {
         return iznos == null ? null : iznos.setScale(0, RoundingMode.HALF_UP);
     }
-
-    /**
-     * Primenjuje popust na osnovicu i zaokružuje rezultat na ceo dinar.
-     *
-     * @param osnovica cena pre popusta
-     * @param popustProcenat popust u procentima (0 znači bez popusta)
-     * @return iznos za plaćanje, zaokružen na ceo dinar
-     */
-    public static BigDecimal saPopustom(BigDecimal osnovica, double popustProcenat) {
-        if (osnovica == null) {
-            return null;
-        }
-        if (popustProcenat <= 0) {
-            return zaokruzi(osnovica);
-        }
-        BigDecimal faktor = BigDecimal.valueOf(100.0 - popustProcenat)
-                .divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
-        return zaokruzi(osnovica.multiply(faktor));
-    }
 }

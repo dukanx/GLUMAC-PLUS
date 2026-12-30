@@ -66,7 +66,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/alergeni/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/radno-vreme").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/radno-vreme/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/loyalty_program/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/kartica/pravila").permitAll()
                         .anyRequest().authenticated())
                 // Kazemo Springu da NE cuva sesiju (jer koristimo tokene, svaki request je

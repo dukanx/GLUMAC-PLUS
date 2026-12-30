@@ -675,7 +675,7 @@ tbody tr:last-child .td {
    Sekcija KORISNICI
    ══════════════════════════════════════════════════ */
 
-/* Zatečeno stanje bodova u modalu — broj i nivo su ono što se čita, jedinica
+/* Zatečeno stanje pečata u modalu: broj je ono što se čita, jedinica
    i tačka su samo vezivo. */
 .stanje {
     font-family: var(--font-hand);

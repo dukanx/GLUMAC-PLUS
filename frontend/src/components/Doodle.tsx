@@ -236,7 +236,7 @@ export function Priznanica(props: IkonaProps) {
     );
 }
 
-// Napomena: MENI koristi postojeći `Klose`, LOYALTY `Zvezdu`, a RADNO VREME
+// Napomena: MENI koristi postojeći `Klose`, PEČAT-KARTICA `Zvezdu`, a RADNO VREME
 // `Sat` — dizajn za njih ima iste path-ove kao ikonice koje već postoje gore.
 
 export function Kupon(props: IkonaProps) {

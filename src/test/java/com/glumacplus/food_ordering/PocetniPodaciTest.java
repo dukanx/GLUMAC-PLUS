@@ -2,7 +2,6 @@ package com.glumacplus.food_ordering;
 
 import com.glumacplus.food_ordering.model.Uloga;
 import com.glumacplus.food_ordering.repository.KorisnikRepository;
-import com.glumacplus.food_ordering.repository.LoyaltyProgramRepository;
 import com.glumacplus.food_ordering.repository.RadnoVremeRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,20 +25,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class PocetniPodaciTest {
 
     @Autowired
-    LoyaltyProgramRepository loyaltyProgramRepository;
-
-    @Autowired
     RadnoVremeRepository radnoVremeRepository;
 
     @Autowired
     KorisnikRepository korisnikRepository;
-
-    @Test
-    void testMigracijaPraviSamoNovuZvezdu() {
-        assertEquals(1, loyaltyProgramRepository.count());
-        assertTrue(loyaltyProgramRepository.findByNivo("Nova zvezda").isPresent(),
-                "bez ovog nivoa registracija pada");
-    }
 
     @Test
     void testMigracijaPraviRadnoVremeZaSvihSedamDana() {

@@ -45,7 +45,6 @@ class KarticaIntegracioniTest {
     @Autowired PorudzbinaRepository porudzbinaRepo;
     @Autowired ProizvodRepository proizvodRepo;
     @Autowired KorisnikRepository korisnikRepo;
-    @Autowired LoyaltyProgramRepository loyaltyRepo;
     @Autowired PecatRepository pecatRepo;
     @Autowired CustomUserDetailsService userDetailsService;
     @Autowired JwtService jwtService;
@@ -356,8 +355,7 @@ class KarticaIntegracioniTest {
     }
 
     private Korisnik korisnik(Uloga uloga) {
-        Korisnik k = new Korisnik("Test", UUID.randomUUID() + "@test.rs", "hash", 0, uloga);
-        k.setLoyaltyProgram(loyaltyRepo.findByNivo("Nova zvezda").orElseThrow());
+        Korisnik k = new Korisnik("Test", UUID.randomUUID() + "@test.rs", "hash", uloga);
         return korisnikRepo.save(k);
     }
 

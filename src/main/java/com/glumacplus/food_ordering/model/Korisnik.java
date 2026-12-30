@@ -3,14 +3,12 @@ package com.glumacplus.food_ordering.model;
 import jakarta.persistence.*;
 import org.hibernate.annotations.BatchSize;
 
-import java.time.LocalDateTime;
-
 /**
  * Predstavlja korisnika sistema za naručivanje hrane.
  *
  * <p>Korisnik može biti administrator, zaposleni ili obični korisnik koji
- * naručuje hranu. Svaki korisnik pripada jednom loyalty programu i skuplja
- * bodove na osnovu realizovanih porudžbina.</p>
+ * naručuje hranu. Pečati na kartici gosta su zasebna tabela, vidi
+ * {@link Pecat}.</p>
  *
  * @author Nikola Dukić
  * @version 1.0
@@ -39,23 +37,10 @@ public class Korisnik {
     @Column(nullable = false)
     private String lozinka;
 
-    /** Trenutni broj sakupljenih loyalty bodova. */
-    @Column(name = "broj_bodova")
-    private double brojBodova;
-
-    /** Loyalty program (nivo) kom korisnik trenutno pripada. */
-    @ManyToOne
-    @JoinColumn(name = "loyalty_program_id")
-    private LoyaltyProgram loyaltyProgram;
-
     /** Uloga korisnika koja određuje prava pristupa. */
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Uloga uloga;
-
-    /** Datum i vreme poslednje upotrebe popusta. */
-    @Column(name = "zadnja_upotreba_popusta")
-    private LocalDateTime zadnjaUpotrebaPopusta;
 
     /**
      * Da li je nalog blokiran. Blokiran korisnik ne može ni da se prijavi ni da
@@ -76,15 +61,13 @@ public class Korisnik {
      * @param ime ime korisnika
      * @param email email korisnika (jedinstven)
      * @param lozinka heširana lozinka korisnika
-     * @param brojBodova početni broj loyalty bodova
      * @param uloga uloga korisnika u sistemu
      */
-    public Korisnik(String ime, String email, String lozinka, double brojBodova, Uloga uloga) {
+    public Korisnik(String ime, String email, String lozinka, Uloga uloga) {
         this.ime = ime;
         this.email = email;
         this.lozinka = lozinka;
-        this.brojBodova = brojBodova;
-        this.uloga=uloga;
+        this.uloga = uloga;
     }
 
     /**
@@ -162,40 +145,6 @@ public class Korisnik {
     }
 
     /**
-     * Vraća trenutni broj loyalty bodova.
-     *
-     * @return broj loyalty bodova
-     */
-    public double getBrojBodova() { return brojBodova; }
-
-    /**
-     * Postavlja broj loyalty bodova.
-     *
-     * @param brojBodova broj loyalty bodova; ne sme biti negativan
-     * @throws IllegalArgumentException ako je broj bodova negativan
-     */
-    public void setBrojBodova(double brojBodova) {
-        if (brojBodova < 0) {
-            throw new IllegalArgumentException("Broj bodova ne sme biti negativan");
-        }
-        this.brojBodova = brojBodova;
-    }
-
-    /**
-     * Vraća loyalty program kom korisnik pripada.
-     *
-     * @return loyalty program korisnika
-     */
-    public LoyaltyProgram getLoyaltyProgram() { return loyaltyProgram; }
-
-    /**
-     * Postavlja loyalty program korisnika.
-     *
-     * @param loyaltyProgram loyalty program korisnika
-     */
-    public void setLoyaltyProgram(LoyaltyProgram loyaltyProgram) { this.loyaltyProgram = loyaltyProgram; }
-
-    /**
      * Vraća ulogu korisnika.
      *
      * @return uloga korisnika
@@ -214,20 +163,6 @@ public class Korisnik {
         }
         this.uloga = uloga;
     }
-
-    /**
-     * Vraća datum i vreme poslednje upotrebe popusta.
-     *
-     * @return datum poslednje upotrebe popusta
-     */
-    public LocalDateTime getZadnjaUpotrebaPopusta() { return zadnjaUpotrebaPopusta; }
-
-    /**
-     * Postavlja datum i vreme poslednje upotrebe popusta.
-     *
-     * @param zadnjaUpotrebaPopusta datum poslednje upotrebe popusta
-     */
-    public void setZadnjaUpotrebaPopusta(LocalDateTime zadnjaUpotrebaPopusta) { this.zadnjaUpotrebaPopusta = zadnjaUpotrebaPopusta; }
 
     /**
      * Vraća da li je nalog blokiran.

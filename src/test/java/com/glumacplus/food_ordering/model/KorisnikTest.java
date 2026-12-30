@@ -4,8 +4,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.LocalDateTime;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class KorisnikTest {
@@ -24,12 +22,11 @@ class KorisnikTest {
 
     @Test
     void testKonstruktor() {
-        Korisnik noviK = new Korisnik("Nikola Dukić", "nikola@gmail.com", "lozinka123", 150.0, Uloga.KORISNIK);
+        Korisnik noviK = new Korisnik("Nikola Dukić", "nikola@gmail.com", "lozinka123", Uloga.KORISNIK);
 
         assertEquals("Nikola Dukić", noviK.getIme());
         assertEquals("nikola@gmail.com", noviK.getEmail());
         assertEquals("lozinka123", noviK.getLozinka());
-        assertEquals(150.0, noviK.getBrojBodova());
         assertEquals(Uloga.KORISNIK, noviK.getUloga());
     }
 
@@ -77,23 +74,6 @@ class KorisnikTest {
     }
 
     @Test
-    void testSetBrojBodova() {
-        k.setBrojBodova(350.0);
-        assertEquals(350.0, k.getBrojBodova());
-    }
-
-    @Test
-    void testSetBrojBodovaNegativanBacaIzuzetak() {
-        assertThrows(IllegalArgumentException.class, () -> k.setBrojBodova(-1));
-    }
-
-    @Test
-    void testSetBrojBodovaNulaJeDozvoljena() {
-        k.setBrojBodova(0);
-        assertEquals(0, k.getBrojBodova());
-    }
-
-    @Test
     void testSetUloga() {
         k.setUloga(Uloga.ZAPOSLENI);
         assertEquals(Uloga.ZAPOSLENI, k.getUloga());
@@ -102,29 +82,5 @@ class KorisnikTest {
     @Test
     void testSetUlogaNullBacaIzuzetak() {
         assertThrows(IllegalArgumentException.class, () -> k.setUloga(null));
-    }
-
-    @Test
-    void testSetLoyaltyProgram() {
-        LoyaltyProgram lp = new LoyaltyProgram();
-        lp.setNivo("Zvezda");
-
-        k.setLoyaltyProgram(lp);
-
-        assertNotNull(k.getLoyaltyProgram());
-        assertEquals("Zvezda", k.getLoyaltyProgram().getNivo());
-    }
-
-    @Test
-    void testLoyaltyProgramMozeBitiNull() {
-        k.setLoyaltyProgram(null);
-        assertNull(k.getLoyaltyProgram());
-    }
-
-    @Test
-    void testSetZadnjaUpotrebaPopusta() {
-        LocalDateTime vreme = LocalDateTime.of(2025, 1, 15, 10, 30);
-        k.setZadnjaUpotrebaPopusta(vreme);
-        assertEquals(vreme, k.getZadnjaUpotrebaPopusta());
     }
 }
