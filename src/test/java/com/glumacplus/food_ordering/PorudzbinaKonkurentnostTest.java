@@ -10,6 +10,7 @@ import com.glumacplus.food_ordering.model.Uloga;
 import com.glumacplus.food_ordering.repository.KorisnikRepository;
 import com.glumacplus.food_ordering.repository.LoyaltyProgramRepository;
 import com.glumacplus.food_ordering.repository.NotifikacijaRepository;
+import com.glumacplus.food_ordering.repository.PecatRepository;
 import com.glumacplus.food_ordering.repository.PorudzbinaRepository;
 import com.glumacplus.food_ordering.repository.ProizvodRepository;
 import com.glumacplus.food_ordering.security.CustomUserDetailsService;
@@ -72,6 +73,7 @@ class PorudzbinaKonkurentnostTest {
     @Autowired KorisnikRepository korisnikRepo;
     @Autowired LoyaltyProgramRepository loyaltyRepo;
     @Autowired NotifikacijaRepository notifikacijaRepo;
+    @Autowired PecatRepository pecatRepo;
     @Autowired PorudzbinaService porudzbinaService;
     @Autowired CustomUserDetailsService userDetailsService;
     @Autowired JwtService jwtService;
@@ -123,7 +125,7 @@ class PorudzbinaKonkurentnostTest {
         assertEquals(3, aktivne.getBody().size());
     }
 
-    /** Osam puta „Preuzeto" odjednom: bodovi i notifikacija smeju da stignu samo jednom. */
+    /** Osam puta „Preuzeto" odjednom: pečat i notifikacija smeju da stignu samo jednom. */
     @Test
     void visestrukoPreuzetoSeIzvrsiJednom() throws Exception {
         Long id = napraviPorudzbinu(StatusPorudzbine.SPREMNA);
@@ -138,7 +140,7 @@ class PorudzbinaKonkurentnostTest {
         }
         assertEquals(1, notifikacijaRepo.findByKorisnikIdOrderByDatumDesc(kupac.getId(), Pageable.unpaged())
                 .getTotalElements());
-        assertEquals(5, korisnikRepo.findById(kupac.getId()).orElseThrow().getBrojBodova());
+        assertEquals(1, pecatRepo.countByKorisnik_IdAndPotrosenUIsNull(kupac.getId()));
     }
 
     /**
@@ -222,9 +224,7 @@ class PorudzbinaKonkurentnostTest {
 
     private Korisnik napraviKorisnika(Uloga uloga) {
         Korisnik k = new Korisnik("Test", UUID.randomUUID() + "@test.rs", "hash", 0, uloga);
-        // Kao pri pravoj registraciji: svaki nalog počinje od nivoa Nova zvezda
-        // (iz migracije V23). Bez toga bi prvo "Preuzeto" slalo i notifikaciju
-        // "Prešli ste u loyalty nivo: Nova zvezda", pa bi bile dve umesto jedne.
+        // Kao pri pravoj registraciji: svaki nalog dobija nivo Nova zvezda (V23).
         k.setLoyaltyProgram(loyaltyRepo.findByNivo("Nova zvezda").orElseThrow());
         return korisnikRepo.save(k);
     }

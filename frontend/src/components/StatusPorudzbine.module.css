@@ -298,3 +298,9 @@
     composes: poruka;
     color: var(--rust);
 }
+
+/* Potvrda pečata posle preuzimanja */
+.pecat {
+    composes: poruka;
+    color: var(--zel);
+}

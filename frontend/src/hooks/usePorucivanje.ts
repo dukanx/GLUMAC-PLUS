@@ -4,7 +4,8 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useAktivnaPorudzbina } from '../context/AktivnaPorudzbinaContext';
 import type { TipPorudzbine } from '../types/porudzbina';
-import { cenaSaPopustom, iznosPopusta } from '../utils/korpa';
+import { useKartica } from '../context/KarticaContext';
+import { stavkeZaServer } from '../utils/kartica';
 import * as porudzbineApi from '../api/porudzbine';
 import { ApiError } from '../api/client';
 import { kljucZa, potrosiKljuc } from '../utils/kljucZahteva';
@@ -23,12 +24,13 @@ interface Opcije {
 /**
  * Naručivanje iz korpe — isti tok koriste i bočni drawer (mobilni) i
  * MiniKorpa uz meni (desktop). Ovde stoji sve što im je zajedničko: izbor tipa,
- * napomena, računica sa popustom, poziv ka backendu i stanje slanja; svaka
+ * napomena, iznos bez gratis palačinke, poziv ka backendu i stanje slanja; svaka
  * komponenta zadržava svoj izgled.
  */
 export function usePorucivanje({ zatvori }: Opcije = {}) {
     const navigate = useNavigate();
-    const { korisnik, token, osvezi, popust } = useAuth();
+    const { korisnik, token } = useAuth();
+    const { gratisStavka, gratisIznos, izaberiGratis, osvezi: osveziKarticu } = useKartica();
     const { postaviAktivnu } = useAktivnaPorudzbina();
     const { korpa, isprazni, ukupnaCena } = useCart();
 
@@ -38,9 +40,7 @@ export function usePorucivanje({ zatvori }: Opcije = {}) {
     const [uspesno, setUspesno] = useState(false);
     const [greska, setGreska] = useState('');
 
-    // Popust ide jednom na ukupan iznos, isto kao na kasi.
-    const zaPlacanje = cenaSaPopustom(ukupnaCena, popust);
-    const popustIznos = iznosPopusta(ukupnaCena, popust);
+    const zaPlacanje = ukupnaCena - gratisIznos;
 
     const naruci = async () => {
         if (!korisnik || !token) {
@@ -55,22 +55,16 @@ export function usePorucivanje({ zatvori }: Opcije = {}) {
             const zahtev = {
                 tipPorudzbine,
                 napomena: napomena.trim() || null,
-                stavke: korpa.map(i => ({
-                    proizvodId: i.proizvod.id,
-                    kolicina: i.kolicina,
-                    dodaci: i.dodaci.map(d => ({
-                        proizvodId: d.proizvod.id,
-                        kolicina: d.kolicina,
-                    })),
-                })),
+                stavke: stavkeZaServer(korpa, gratisStavka?.id ?? null),
             };
             const nova = await porudzbineApi.kreiraj(zahtev, kljucZa(zahtev));
             potrosiKljuc();
             const novaPorudzbinaId: number | null = nova?.porudzbinaId ?? null;
             isprazni();
+            izaberiGratis(null);
             setNapomena('');
             setUspesno(true);
-            await osvezi();
+            await osveziKarticu();
             setTimeout(() => {
                 setUspesno(false);
                 zatvori?.();
@@ -80,6 +74,8 @@ export function usePorucivanje({ zatvori }: Opcije = {}) {
             setGreska(e instanceof ApiError
                 ? (e.body?.message ?? 'Greška prilikom naručivanja.')
                 : 'Server ne odgovara.');
+            // Kartica je možda potrošena sa drugog uređaja, pa korpa treba da pokaže tačno stanje.
+            if (gratisStavka) osveziKarticu();
         } finally {
             setPorucivanjeUToku(false);
         }
@@ -89,7 +85,7 @@ export function usePorucivanje({ zatvori }: Opcije = {}) {
         tipPorudzbine, setTipPorudzbine,
         napomena, setNapomena,
         porucivanjeUToku, uspesno, greska,
-        popust, ukupnaCena, zaPlacanje, popustIznos,
+        ukupnaCena, zaPlacanje,
         naruci,
     };
 }

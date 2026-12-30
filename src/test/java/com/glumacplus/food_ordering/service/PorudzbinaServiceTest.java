@@ -38,7 +38,6 @@ class PorudzbinaServiceTest {
     @Mock PorudzbinaRepository porudzbinaRepo;
     @Mock ProizvodRepository proizvodRepo;
     @Mock KorisnikRepository korisnikRepo;
-    @Mock LoyaltyProgramRepository loyaltyRepo;
     @Mock NotifikacijaService notifikacijaService;
     @Mock RadnoVremeService radnoVremeService;
     @Mock SmenaStanjeRepository smenaStanjeRepo;
@@ -49,7 +48,7 @@ class PorudzbinaServiceTest {
     @BeforeEach
     void setUp() {
         porudzbinaService = new PorudzbinaService(
-                porudzbinaRepo, proizvodRepo, korisnikRepo, loyaltyRepo,
+                porudzbinaRepo, proizvodRepo, korisnikRepo,
                 notifikacijaService, radnoVremeService, smenaStanjeRepo, karticaService,
                 Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneId.of("UTC"))
         );
@@ -80,8 +79,9 @@ class PorudzbinaServiceTest {
 
     // SO: create
 
+    /** Nivo iz starog programa više ne spušta cenu: jedina pogodnost je pečat-kartica. */
     @Test
-    void testCreateUspesnoObracunavaIznos() {
+    void testCreateUspesnoObracunavaIznosBezPopustaNivoa() {
         setupSecurityContext("korisnik@gmail.com");
 
         LoyaltyProgram nivo = new LoyaltyProgram("Glavna uloga", 10.0, 500);
@@ -109,50 +109,54 @@ class PorudzbinaServiceTest {
         PorudzbinaViewDto result = porudzbinaService.create(dto, null);
 
 
-        assertEquals(new BigDecimal("900"), result.getUkupanIznos());
+        assertEquals(new BigDecimal("1000"), result.getUkupanIznos());
     }
 
-    /**
-     * 590 sa 5% popusta je 560.50 — jedini slučaj koji je ranije puštao pola
-     * dinara na račun. Iznos mora biti ceo dinar, a popust izveden kao razlika,
-     * pa {@code originalnaCena = ukupanIznos + popust} važi bez ostatka.
-     */
+    /** Gratis palačinka se oduzima od ukupnog iznosa, a puna cena i njena stavka ostaju upisane. */
     @Test
-    void testCreateZaokruzujeNaCeoDinarIPopustSeIzvodiKaoRazlika() {
+    void testCreateSaGratisPalacinkomOduzimaNjenuCenu() {
         setupSecurityContext("korisnik@gmail.com");
-
-        LoyaltyProgram nivo = new LoyaltyProgram("Srebro", 5.0, 200);
         Korisnik k = korisnik(1L, "korisnik@gmail.com");
-        k.setLoyaltyProgram(nivo);
+        Proizvod p = proizvod(1L, "Nutela", "Slatke", Ukus.SLATKO, "600.00");
 
-        Proizvod p = new Proizvod();
-        p.setId(1L);
-        p.setNaziv("Glumac");
-        p.setCena(new BigDecimal("590.00"));
-
-        StavkaPorudzbineDto stavkaDto = new StavkaPorudzbineDto();
-        stavkaDto.setProizvodId(1L);
-        stavkaDto.setKolicina(1);
-
+        StavkaPorudzbineDto placena = stavkaSaDodacima(1L, 2);
+        StavkaPorudzbineDto gratis = stavkaSaDodacima(1L, 1);
+        gratis.setGratis(true);
         PorudzbinaDto dto = new PorudzbinaDto();
-        dto.setStavke(List.of(stavkaDto));
+        dto.setStavke(List.of(placena, gratis));
 
         when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(k));
         mockRestoranOtvoren();
-        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(2L);
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(0L);
         when(proizvodRepo.findById(1L)).thenReturn(Optional.of(p));
         when(porudzbinaRepo.save(any(Porudzbina.class))).thenAnswer(inv -> inv.getArgument(0));
 
         PorudzbinaViewDto result = porudzbinaService.create(dto, null);
 
-        assertEquals(new BigDecimal("590"), result.getOriginalnaCena());
-        assertEquals(new BigDecimal("561"), result.getUkupanIznos());   // 560.50 -> 561
-        assertEquals(0, result.getUkupanIznos().scale(), "iznos mora biti ceo dinar");
-        assertEquals(0, result.getStavke().getFirst().getIznosStavke().scale(),
-                "i linija računa mora biti ceo dinar");
+        assertEquals(new BigDecimal("1800"), result.getOriginalnaCena());
+        assertEquals(new BigDecimal("1200"), result.getUkupanIznos());
+        assertFalse(result.getStavke().get(0).isGratis());
+        assertTrue(result.getStavke().get(1).isGratis());
+        assertEquals(new BigDecimal("600"), result.getStavke().get(1).getIznosStavke());
+        verify(karticaService).proveriGratis(p, 1);
+        verify(karticaService).potrosiPecate(any(Porudzbina.class));
+    }
 
-        BigDecimal popust = result.getOriginalnaCena().subtract(result.getUkupanIznos());
-        assertEquals(new BigDecimal("29"), popust);
+    @Test
+    void testCreateBezGratisPalacinkeNeDiraKarticu() {
+        setupSecurityContext("korisnik@gmail.com");
+        PorudzbinaDto dto = new PorudzbinaDto();
+        dto.setStavke(List.of(stavkaSaDodacima(1L, 1)));
+
+        when(korisnikRepo.findByEmail("korisnik@gmail.com")).thenReturn(Optional.of(korisnik(1L, "korisnik@gmail.com")));
+        mockRestoranOtvoren();
+        when(porudzbinaRepo.countByKorisnik_IdAndStatusIn(eq(1L), any())).thenReturn(0L);
+        when(proizvodRepo.findById(1L)).thenReturn(Optional.of(proizvod(1L, "Nutela", "Slatke", Ukus.SLATKO, "600.00")));
+        when(porudzbinaRepo.save(any(Porudzbina.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        porudzbinaService.create(dto, null);
+
+        verifyNoInteractions(karticaService);
     }
 
     @Test
@@ -377,70 +381,46 @@ class PorudzbinaServiceTest {
 
     // SO: changeStatus
 
-    @Test
-    void testChangeStatusURealizovanuDodeljujeBodove() {
-        LoyaltyProgram novaZvezda = new LoyaltyProgram("Nova zvezda", 0.0, 0);
-        novaZvezda.setId(1L);
-
-        Korisnik k = new Korisnik("Nikola", "nik@gmail.com", "hash", 0, Uloga.KORISNIK);
-        k.setId(1L);
-        k.setBrojBodova(0);
-        k.setLoyaltyProgram(novaZvezda);
-
-        Porudzbina por = new Porudzbina();
+    private Porudzbina spremna(String iznos) {
+        Porudzbina por = new Porudzbina(new BigDecimal(iznos));
         por.setId(1L);
         por.setStatus(StatusPorudzbine.SPREMNA);
-        por.setUkupanIznos(new BigDecimal("500.00"));
-        por.setKorisnik(k);
-
+        por.setKorisnik(korisnik(1L, "nik@gmail.com"));
         when(porudzbinaRepo.findById(1L)).thenReturn(Optional.of(por));
-        when(korisnikRepo.findById(1L)).thenReturn(Optional.of(k));
-        when(loyaltyRepo.findAll()).thenReturn(List.of(novaZvezda));
-        when(korisnikRepo.save(any(Korisnik.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(porudzbinaRepo.save(any(Porudzbina.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        porudzbinaService.changeStatus(1L, StatusPorudzbine.REALIZOVANA);
-
-        //      500 / 100 = 5 bodova
-        ArgumentCaptor<Korisnik> captor = ArgumentCaptor.forClass(Korisnik.class);
-        verify(korisnikRepo).save(captor.capture());
-        assertEquals(5, captor.getValue().getBrojBodova());
-        verify(notifikacijaService).createForUser(eq(1L), eq(NotifikacijaTip.PORUDZBINA_ZAVRSENA), any());
+        return por;
     }
 
     @Test
-    void testChangeStatusPrelazakNaVisiNivoSaljeNotifikaciju() {
-        LoyaltyProgram novaZvezda = new LoyaltyProgram("Nova zvezda", 0.0, 0);
-        novaZvezda.setId(1L);
-        LoyaltyProgram epizodista = new LoyaltyProgram("Epizodista", 5.0, 100);
-        epizodista.setId(2L);
-
-        Korisnik k = new Korisnik("Nikola", "nik@gmail.com", "hash", 0, Uloga.KORISNIK);
-        k.setId(1L);
-        k.setBrojBodova(0);
-        k.setLoyaltyProgram(novaZvezda);
-
-        Porudzbina por = new Porudzbina();
-        por.setId(1L);
-        por.setStatus(StatusPorudzbine.SPREMNA);
-        por.setUkupanIznos(new BigDecimal("10000.00"));
-        por.setKorisnik(k);
-
-        when(porudzbinaRepo.findById(1L)).thenReturn(Optional.of(por));
-        when(korisnikRepo.findById(1L)).thenReturn(Optional.of(k));
-        when(loyaltyRepo.findAll()).thenReturn(List.of(novaZvezda, epizodista));
-        when(korisnikRepo.save(any(Korisnik.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(porudzbinaRepo.save(any(Porudzbina.class))).thenAnswer(inv -> inv.getArgument(0));
+    void testChangeStatusURealizovanuUpisujePecat() {
+        Porudzbina por = spremna("500.00");
+        when(karticaService.dodeliPecat(por)).thenReturn(true);
 
         porudzbinaService.changeStatus(1L, StatusPorudzbine.REALIZOVANA);
 
-        // 10000 / 100 = 100 bodova -> iz "Nova zvezda" prelazi prag i postaje "Epizodista"
-        ArgumentCaptor<Korisnik> captor = ArgumentCaptor.forClass(Korisnik.class);
-        verify(korisnikRepo).save(captor.capture());
-        assertEquals(100, captor.getValue().getBrojBodova());
-        assertEquals("Epizodista", captor.getValue().getLoyaltyProgram().getNivo());
-        verify(notifikacijaService).createForUser(
-                eq(1L), eq(NotifikacijaTip.LOYALTY_LEVEL_UP), any());
+        assertEquals(StatusPorudzbine.REALIZOVANA, por.getStatus());
+        verify(notifikacijaService).createForUser(1L, NotifikacijaTip.PORUDZBINA_ZAVRSENA,
+                "Vaša porudžbina #1 je preuzeta. Hvala! Stigao vam je pečat na kartici.");
+    }
+
+    @Test
+    void testChangeStatusURealizovanuBezPecataNePominjeKarticu() {
+        Porudzbina por = spremna("300.00");
+        when(karticaService.dodeliPecat(por)).thenReturn(false);
+
+        porudzbinaService.changeStatus(1L, StatusPorudzbine.REALIZOVANA);
+
+        verify(notifikacijaService).createForUser(1L, NotifikacijaTip.PORUDZBINA_ZAVRSENA,
+                "Vaša porudžbina #1 je preuzeta. Hvala!");
+    }
+
+    @Test
+    void testChangeStatusUOtkazanuVracaPecate() {
+        Porudzbina por = spremna("0");
+
+        porudzbinaService.changeStatus(1L, StatusPorudzbine.OTKAZANA);
+
+        verify(karticaService).vratiPecate(por);
+        verify(karticaService, never()).dodeliPecat(any());
     }
 
     @Test

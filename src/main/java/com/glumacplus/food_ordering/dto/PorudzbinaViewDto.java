@@ -21,6 +21,16 @@ public class PorudzbinaViewDto {
     private Integer procenjenoVreme;
     /** Ime kupca — panel zaposlenog prikazuje čija je porudžbina. */
     private String korisnikIme;
+    /** Da li je porudžbina donela pečat; popunjava se samo kupcu (istorija i praćenje). */
+    private boolean pecat;
+
+    public boolean isPecat() {
+        return pecat;
+    }
+
+    public void setPecat(boolean pecat) {
+        this.pecat = pecat;
+    }
 
     public BigDecimal getUkupanIznos() {
         return ukupanIznos;

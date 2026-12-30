@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useAuth } from '../context/AuthContext';
-import { Katanac, NalogPlus, Kesa } from '../components/Doodle';
+import { useKartica } from '../context/KarticaContext';
+import { NalogPlus, Kesa } from '../components/Doodle';
+import PecatKartica from '../components/PecatKartica';
+import { brojPecata } from '../utils/kartica';
 import Ucitavanje from '../components/Ucitavanje';
 import type { Porudzbina } from '../types/porudzbina';
 import * as porudzbineApi from '../api/porudzbine';
@@ -19,25 +22,6 @@ function formatirajDatum(iso: string): string {
     return d.toLocaleDateString('sr-RS', { day: 'numeric', month: 'long' });
 }
 
-// Count-up animacija broja (easeOutCubic)
-function useCountUp(target: number, aktivan: boolean, trajanje = 1000): number {
-    const [val, setVal] = useState(0);
-    useEffect(() => {
-        if (!aktivan) { setVal(target); return; }
-        let raf = 0;
-        const start = performance.now();
-        const tick = (now: number) => {
-            const p = Math.min(1, (now - start) / trajanje);
-            const eased = 1 - Math.pow(1 - p, 3);
-            setVal(Math.round(target * eased));
-            if (p < 1) raf = requestAnimationFrame(tick);
-        };
-        raf = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(raf);
-    }, [target, aktivan, trajanje]);
-    return val;
-}
-
 // Ulazak sekcija pri skrolu
 const ulazak = {
     initial: { opacity: 0, y: 28 },
@@ -47,7 +31,8 @@ const ulazak = {
 };
 
 export default function LoyaltyPage() {
-    const { korisnik, token, loyaltyProgrami, popust } = useAuth();
+    const { korisnik, token } = useAuth();
+    const { pravila, kartica } = useKartica();
     const navigate = useNavigate();
 
     const [porudzbine, setPorudzbine] = useState<Porudzbina[]>([]);
@@ -68,25 +53,10 @@ export default function LoyaltyPage() {
             .finally(() => setLoadingStats(false));
     }, [korisnik, token]);
 
-    // Nivoi sa backenda, sortirani po pragu
-    const nivoi = useMemo(
-        () => [...loyaltyProgrami].sort((a, b) => a.pragBodova - b.pragBodova),
-        [loyaltyProgrami]
-    );
-
-    const bodovi = korisnik?.brojBodova ?? 0;
-    const bodoviPrikaz = useCountUp(bodovi, !!korisnik);
-    const trenutniNivo = [...nivoi].reverse().find(n => bodovi >= n.pragBodova) ?? nivoi[0];
-    const sledeciNivo = nivoi.find(n => n.pragBodova > bodovi);
-
-    let procenat = 100;
-    let preostalo = 0;
-    if (sledeciNivo && trenutniNivo) {
-        const opseg = sledeciNivo.pragBodova - trenutniNivo.pragBodova;
-        const osvojeno = bodovi - trenutniNivo.pragBodova;
-        procenat = opseg > 0 ? Math.round((osvojeno / opseg) * 100) : 100;
-        preostalo = sledeciNivo.pragBodova - bodovi;
-    }
+    const gratis = kartica?.gratisPalacinki ?? 0;
+    const puna = pravila?.pecataZaGratis ?? 0;
+    // Kad ima punu karticu, prikazuje se ona, a pečati za sledeću su ispod.
+    const otisnuto = gratis > 0 ? puna : kartica?.pecata ?? 0;
 
     const sad = new Date();
     const ovajMesec = porudzbine.filter(p => {
@@ -96,16 +66,12 @@ export default function LoyaltyPage() {
             && p.status === 'REALIZOVANA';
     }).length;
 
-    const ustedeno = Math.round(porudzbine.reduce((sum, p) => {
-        if (p.originalnaCena != null && p.originalnaCena > p.ukupanIznos) {
-            return sum + (p.originalnaCena - p.ukupanIznos);
-        }
-        return sum;
-    }, 0));
+    const realizovane = porudzbine.filter(p => p.status === 'REALIZOVANA');
+    const gratisDoSada = realizovane.filter(p => p.stavke.some(st => st.gratis)).length;
 
-    // Poslednje aktivnosti — realizovane porudžbine donose bodove
-    const aktivnosti = porudzbine
-        .filter(p => p.status === 'REALIZOVANA')
+    // Poslednje aktivnosti: porudžbine koje su donele pečat ili potrošile karticu
+    const aktivnosti = realizovane
+        .filter(p => p.pecat || p.stavke.some(st => st.gratis))
         .slice(0, 4);
 
     return (
@@ -115,19 +81,16 @@ export default function LoyaltyPage() {
             <section className={styles.hero}>
                 <h1 className={styles.heroNaslov}>
                     {korisnik ? (
-                        <>Tvoji <em className={styles.heroAkcenat}>bodovi.</em></>
+                        <>Tvoja <em className={styles.heroAkcenat}>kartica.</em></>
                     ) : (
-                        <>Naruči. Skupi bodove. <em className={styles.heroAkcenat}>Plati manje.</em></>
+                        <>Popuni karticu. <em className={styles.heroAkcenat}>Palačinka je gratis.</em></>
                     )}
                 </h1>
-                <p className={styles.heroLede}>
-                    <span>100 RSD = 1 bod</span>
-                    <span className={styles.heroLedeDrugi}>
-                        {korisnik
-                            ? 'popust se primenjuje automatski pri svakoj porudžbini'
-                            : 'popust na svaku porudžbinu'}
-                    </span>
-                </p>
+                {pravila && (
+                    <p className={styles.heroLede}>
+                        {brojPecata(pravila.pecataZaGratis)}, pa jedna palačinka na naš račun
+                    </p>
+                )}
             </section>
 
             {/* ── Ulaznica ── */}
@@ -143,196 +106,101 @@ export default function LoyaltyPage() {
                     )}
 
                     <div className={styles.ulazLevo}>
-                        <div className={styles.ulazGlava}>
-                            <span className={styles.ulazLabela}>ULAZNICA · LOYALTY</span>
-                        </div>
-                        <div className={styles.ulazImeRed}>
-                            <h2 className={korisnik ? styles.ulazIme : styles.ulazImeGost}>
-                                {korisnik?.ime ?? 'TVOJE IME'}
-                            </h2>
-                            {korisnik && trenutniNivo && (
-                                <span className={styles.tren}>
-                                    {trenutniNivo.nivo.toLowerCase()}{popust > 0 ? ` · −${popust}%` : ''}
-                                </span>
-                            )}
-                        </div>
+                        <span className={styles.ulazLabela}>PEČAT-KARTICA</span>
+                        <h2 className={korisnik ? styles.ulazIme : styles.ulazImeGost}>
+                            {korisnik?.ime ?? 'TVOJE IME'}
+                        </h2>
 
-                        <div className={styles.ulazStats}>
-                            {korisnik ? (
-                                <>
-                                    <div className={styles.ulazStat}>
-                                        <div className={styles.bodoviRed}>
-                                            <div className={styles.statBVeliki}>{bodoviPrikaz}</div>
-                                            <div className={styles.bodoviLabela}><b>bodova</b><br />na računu</div>
-                                        </div>
-                                    </div>
-                                    <div className={styles.ulazStat}>
-                                        <div className={styles.statB}>
-                                            {loadingStats ? '—' : ovajMesec}
-                                        </div>
-                                        <div className={styles.statL}>porudžbina ovaj mesec</div>
-                                    </div>
-                                    <div className={styles.ulazStat}>
-                                        <div className={styles.statB}>
-                                            {loadingStats ? '—' : ustedeno.toLocaleString('sr-RS')}
-                                            <span className={styles.statRsd}> RSD</span>
-                                        </div>
-                                        <div className={styles.statL}>ušteđeno do sada</div>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <div className={styles.ulazStat}>
-                                        <div className={styles.statBSivi}>0</div>
-                                        <div className={styles.statL}>bodova — za sada</div>
-                                    </div>
-                                    <div className={styles.ulazStat}>
-                                        <div className={styles.statBVeliki}>+bodovi</div>
-                                        <div className={styles.statL}>već posle prve porudžbine</div>
-                                    </div>
-                                </>
-                            )}
-                        </div>
+                        {puna > 0 && (
+                            <div className={styles.polja}>
+                                <PecatKartica pecata={otisnuto} ukupno={puna} />
+                            </div>
+                        )}
+
+                        {korisnik && (
+                            <div className={styles.ulazStats}>
+                                <div className={styles.ulazStat}>
+                                    <div className={styles.statB}>{loadingStats ? '—' : ovajMesec}</div>
+                                    <div className={styles.statL}>porudžbina ovaj mesec</div>
+                                </div>
+                                <div className={styles.ulazStat}>
+                                    <div className={styles.statB}>{loadingStats ? '—' : gratisDoSada}</div>
+                                    <div className={styles.statL}>gratis do sada</div>
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {/* Perforirani kupon */}
                     <div className={styles.ulazKupon}>
-                        {korisnik ? (
-                            sledeciNivo ? (
-                                <>
-                                    <div className={styles.kuponGlava}>
-                                        <span className={styles.kuponEyeb}>sledeći nivo</span>
-                                        <span className={styles.kuponNivo}>{sledeciNivo.nivo}</span>
-                                        <span className={styles.kuponPopust}>−{sledeciNivo.popust}% na sve</span>
-                                    </div>
-                                    <div>
-                                        <div className={styles.prTraka}>
-                                            <motion.span
-                                                className={styles.prFill}
-                                                initial={{ width: 0 }}
-                                                animate={{ width: `${Math.max(4, procenat)}%` }}
-                                                transition={{ delay: 0.5, duration: 1, ease: [0.22, 1, 0.36, 1] }}
-                                            />
-                                        </div>
-                                        <span className={styles.kuponJos}>
-                                            još <b>{preostalo.toLocaleString('sr-RS')} bodova</b>
-                                        </span>
-                                    </div>
-                                </>
-                            ) : (
-                                <div>
-                                    <span className={styles.kuponEyeb}>čestitamo</span>
-                                    <span className={styles.kuponNivo}>najviši nivo</span>
-                                    <span className={styles.kuponPopust}>
-                                        {popust > 0 ? `−${popust}% trajno` : 'dostignut'}
-                                    </span>
-                                </div>
-                            )
-                        ) : (
+                        {!korisnik ? (
                             <>
                                 <button className={styles.naruci} onClick={() => navigate('/register')}>
                                     Napravi nalog <NalogPlus size={23} strokeWidth={2.4} />
                                 </button>
                                 <Link to="/login" className={styles.kuponLink}>već imam nalog</Link>
                             </>
+                        ) : !kartica || !pravila ? (
+                            <Ucitavanje tekst="učitavam" size={24} />
+                        ) : gratis > 0 ? (
+                            <>
+                                <div className={styles.kuponGlava}>
+                                    <span className={styles.kuponEyeb}>kartica je puna</span>
+                                    <span className={styles.kuponNivo}>
+                                        {gratis === 1 ? 'Palačinka je gratis' : `Gratis palačinke: ${gratis}`}
+                                    </span>
+                                    <span className={styles.kuponPopust}>do {pravila.najvisaCena} RSD</span>
+                                </div>
+                                <div>
+                                    <Link to="/meni" className={styles.naruci}>Izaberi je</Link>
+                                    {kartica.pecata > 0 && (
+                                        <span className={styles.kuponJos}>
+                                            na sledećoj kartici već {brojPecata(kartica.pecata)}
+                                        </span>
+                                    )}
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <div className={styles.kuponGlava}>
+                                    <span className={styles.kuponEyeb}>do gratis palačinke</span>
+                                    <span className={styles.kuponNivo}>još {brojPecata(puna - kartica.pecata)}</span>
+                                </div>
+                                <Link to="/meni" className={styles.naruci}>
+                                    Poruči <Kesa size={23} strokeWidth={2} />
+                                </Link>
+                            </>
                         )}
                     </div>
                 </motion.div>
             </div>
 
-            {/* ── Sadržaj: put nivoa + aktivnosti ── */}
+            {/* ── Sadržaj: pravila + aktivnosti ── */}
             <div className={korisnik ? styles.sadrzaj : styles.sadrzajGost}>
-                <div>
-                    <motion.div {...ulazak}>
-                        <span className={styles.kSekc}>— nivoi</span>
-                        <span className={styles.kSekcNap}>popust raste sa brojem skupljenih bodova</span>
-                    </motion.div>
-
-                    {nivoi.length > 0 && (
-                        <div
-                            className={styles.nivoi}
-                            style={{ '--nivoi-cols': nivoi.length } as React.CSSProperties}
-                        >
-                            <svg className={styles.nivoiLinija} viewBox="0 0 800 20" fill="none" preserveAspectRatio="none">
-                                <path d="M4 12 C 150 6, 300 15, 400 10 C 520 5, 680 14, 796 9"
-                                    stroke="hsl(22 30% 14%/.3)" strokeWidth="3" strokeDasharray="10 8" strokeLinecap="round" />
-                            </svg>
-                            {nivoi.map((n, i) => {
-                                const dostignut = korisnik !== null && bodovi >= n.pragBodova;
-                                const trenutni = korisnik !== null && trenutniNivo?.id === n.id;
-                                return (
-                                    <motion.div
-                                        key={n.id}
-                                        className={styles.nivoWrap}
-                                        initial={{ opacity: 0, y: 18 }}
-                                        whileInView={{ opacity: 1, y: 0 }}
-                                        viewport={{ once: true, amount: 0.5 }}
-                                        transition={{ delay: i * 0.09, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                                    >
-                                        <div className={trenutni ? styles.nivoTi : styles.nivo}>
-                                            <motion.span
-                                                className={
-                                                    trenutni ? styles.zigTi
-                                                        : dostignut ? styles.zig
-                                                            : styles.zigBuduci
-                                                }
-                                                initial={{ scale: 1.7, rotate: -14, opacity: 0 }}
-                                                whileInView={{ scale: 1, rotate: trenutni ? -3 : 0, opacity: 1 }}
-                                                viewport={{ once: true, amount: 0.5 }}
-                                                transition={{ delay: i * 0.09 + 0.12, type: 'spring', stiffness: 320, damping: 13 }}
-                                            >
-                                                {trenutni ? 'TI'
-                                                    : dostignut ? '✓'
-                                                        : <Katanac size={20} strokeWidth={2} />}
-                                            </motion.span>
-                                            <h3 className={
-                                                trenutni ? styles.nivoNazTi
-                                                    : dostignut ? styles.nivoNaz
-                                                        : styles.nivoNazBuduci
-                                            }>
-                                                {n.nivo}
-                                            </h3>
-                                            <span className={styles.nivoPrag}>
-                                                {n.pragBodova.toLocaleString('sr-RS')} bod. · {n.popust}%
-                                            </span>
-                                        </div>
-                                    </motion.div>
-                                );
-                            })}
-                        </div>
-                    )}
-
-                    <motion.div className={styles.kakoRadi} {...ulazak}>
-                        <span className={styles.kakoRadiNaslov}>KAKO RADI</span>
+                <motion.div {...ulazak}>
+                    <span className={styles.kSekc}>kako radi</span>
+                    {pravila && (
                         <ul className={styles.kakoRadiLista}>
-                            <li>svakih <b>100 RSD</b> ti donese <b>1 bod</b></li>
-                            <li>bodovi se pripisuju kad  <b>preuzmeš</b> porudžbinu </li>
-                            <li>popust važi za porudžbine <b>preko sajta</b> — ne za Wolt/Glovo</li>
+                            <li>pečat donosi svaka porudžbina preko sajta od bar <b>{pravila.minimalanIznos} RSD</b>, bez obzira na broj palačinki</li>
+                            <li>upiše se sam kad <b>preuzmeš</b> porudžbinu</li>
+                            <li>za <b>{brojPecata(pravila.pecataZaGratis)}</b> uzimaš palačinku do <b>{pravila.najvisaCena} RSD</b> gratis, jednu po porudžbini</li>
+                            <li>gratis palačinku biraš u korpi, a dodaci na njoj se plaćaju</li>
+                            <li>ako se porudžbina otkaže, pečati ti se vraćaju</li>
+                            <li>Wolt i Glovo ne donose pečate</li>
                         </ul>
-                    </motion.div>
-
-                    <motion.div className={styles.dnoCta} {...ulazak}>
-                        {korisnik && sledeciNivo ? (
-                            <span className={styles.dnoCtaTekst}>
-                                još {preostalo.toLocaleString('sr-RS')} bodova do sledećeg nivoa —
-                            </span>
-                        ) : !korisnik ? (
-                            <span className={styles.dnoCtaTekst}>bodovi kreću od prve porudžbine </span>
-                        ) : null}
-                        <Link to="/meni" className={styles.naruci}>Poruči odmah <Kesa size={23} strokeWidth={2} /></Link>
-                    </motion.div>
-                </div>
+                    )}
+                </motion.div>
 
                 {/* Poslednje aktivnosti (samo ulogovan) */}
                 {korisnik && (
                     <motion.div {...ulazak}>
-                        <span className={styles.kSekc}>— poslednje aktivnosti</span>
+                        <span className={styles.kSekc}>poslednje na kartici</span>
                         <div style={{ marginTop: 18 }}>
                             {loadingStats ? (
                                 <Ucitavanje tekst="učitavam" size={24} />
                             ) : aktivnosti.length === 0 ? (
                                 <p className={styles.aktPrazno}>
-                                    još nema aktivnosti — bodovi stižu sa prvom preuzetom porudžbinom
+                                    još nema pečata, prvi stiže kad preuzmeš porudžbinu
                                 </p>
                             ) : (
                                 aktivnosti.map(p => (
@@ -341,28 +209,18 @@ export default function LoyaltyPage() {
                                             <span className={styles.aktNaziv}>
                                                 Porudžbina #{p.porudzbinaId}
                                             </span>
-                                            <span className={styles.aktDatum}>
-                                                {formatirajDatum(p.datum)} · {p.ukupanIznos.toLocaleString('sr-RS')} RSD
-                                            </span>
+                                            <span className={styles.aktDatum}>{formatirajDatum(p.datum)}</span>
                                         </div>
                                         <span className={styles.aktRazmak} />
                                         <span className={styles.aktBodovi}>
-                                            +{Math.floor(p.ukupanIznos / 100)}
+                                            {p.stavke.some(st => st.gratis) && <>gratis palačinka<br /></>}
+                                            {p.pecat && '+1 pečat'}
                                         </span>
                                     </div>
                                 ))
                             )}
                         </div>
                         <Link to="/istorija" className={styles.aktLink}>sve porudžbine</Link>
-
-                        {popust > 0 && (
-                            <div className={styles.popustPapiric}>
-                                <span className={styles.popustPapiricEyeb}>tvoj popust te čeka</span>
-                                <span className={styles.popustPapiricNaslov}>
-                                    SLEDEĆA PORUDŽBINA: −{popust}%
-                                </span>
-                            </div>
-                        )}
                     </motion.div>
                 )}
             </div>

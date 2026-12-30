@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from 'react';
 import type { Porudzbina } from '../types/porudzbina';
 import { useAuth } from './AuthContext';
+import { useKartica } from './KarticaContext';
 import * as porudzbineApi from '../api/porudzbine';
 import { ApiError } from '../api/client';
 
@@ -85,6 +86,7 @@ async function dohvatiAkoPostoji(id: number): Promise<Porudzbina | null> {
 
 export function AktivnaPorudzbinaProvider({ children }: { children: ReactNode }) {
     const { korisnik, token } = useAuth();
+    const { osvezi: osveziKarticu } = useKartica();
     // Samo običan kupac prati porudžbine.
     const jeKupac = !!korisnik && korisnik.uloga !== 'ADMIN' && korisnik.uloga !== 'ZAPOSLENI';
 
@@ -134,6 +136,10 @@ export function AktivnaPorudzbinaProvider({ children }: { children: ReactNode })
             for (const p of [...aktivne, ...poznate.filter(jeZavrsena)]) traziSe.delete(p.porudzbinaId);
             const ishodi = await Promise.all([...traziSe].map(dohvatiAkoPostoji));
 
+            // Preuzeta donosi pečat, a otkazana vraća potrošene. Pre prikaza ishoda,
+            // da poruka „još 2 pečata" ne pokaže staro stanje.
+            if (ishodi.some(p => p !== null && jeZavrsena(p))) await osveziKarticu();
+
             if (broj !== redniBroj.current) return;
 
             const prethodne = porudzbineRef.current;
@@ -164,7 +170,7 @@ export function AktivnaPorudzbinaProvider({ children }: { children: ReactNode })
         } catch {
             // Mreža ili server: zadrži poslednje poznato, sledeći krug proba opet.
         }
-    }, [upisi, izaberi, skloni]);
+    }, [upisi, izaberi, skloni, osveziKarticu]);
 
     // Na promenu korisnika kreni od nule; kupac pita server, ostali nemaju šta da prate.
     useEffect(() => {

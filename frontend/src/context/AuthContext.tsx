@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import type { Korisnik, LoyaltyProgram } from '../types/korisnik';
+import { createContext, useContext, useState, useEffect } from 'react';
+import type { Korisnik } from '../types/korisnik';
 import * as authApi from '../api/auth';
 import { DOGADJAJ_SESIJA_ISTEKLA } from '../api/client';
 
@@ -7,8 +7,6 @@ import { DOGADJAJ_SESIJA_ISTEKLA } from '../api/client';
 interface AuthContextTip {
     korisnik: Korisnik | null;
     token: string | null;
-    popust: number;
-    loyaltyProgrami: LoyaltyProgram[];
     login: (korisnik: Korisnik, token: string) => void;
     logout: () => void;
     osvezi: () => Promise<void>;
@@ -27,19 +25,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [token, setToken] = useState<string | null>(() => {
         return localStorage.getItem('token');
     });
-
-    const [loyaltyProgrami, setLoyaltyProgrami] = useState<LoyaltyProgram[]>([]);
-
-    useEffect(() => {
-        authApi.getLoyaltyProgrami()
-            .then(setLoyaltyProgrami)
-            .catch(() => setLoyaltyProgrami([]));
-    }, []);
-
-    const popust = useMemo(() => {
-        if (!korisnik?.loyaltyNivo) return 0;
-        return loyaltyProgrami.find(p => p.nivo === korisnik.loyaltyNivo)?.popust ?? 0;
-    }, [korisnik?.loyaltyNivo, loyaltyProgrami]);
 
     const login = (noviKorisnik: Korisnik, noviToken: string) => {
         localStorage.setItem('korisnik', JSON.stringify(noviKorisnik));
@@ -86,7 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     return (
-        <AuthContext.Provider value={{ korisnik, token, popust, loyaltyProgrami, login, logout, osvezi }}>
+        <AuthContext.Provider value={{ korisnik, token, login, logout, osvezi }}>
             {children}
         </AuthContext.Provider>
     );

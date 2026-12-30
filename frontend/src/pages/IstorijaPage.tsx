@@ -156,9 +156,8 @@ function ZameniKorpuModal({ brojStavki, onZameni, onDodaj, onZatvori }: {
 
 /* ─── Istorijska priznanica ──────────────────────────────── */
 
-function Priznanica({ p, popust, onPoruciPonovo, onSacuvaj, sacuvana }: {
+function Priznanica({ p, onPoruciPonovo, onSacuvaj, sacuvana }: {
     p: Porudzbina;
-    popust: number;
     onPoruciPonovo: (p: Porudzbina) => void;
     onSacuvaj: (id: number) => void;
     sacuvana: boolean;
@@ -166,8 +165,10 @@ function Priznanica({ p, popust, onPoruciPonovo, onSacuvaj, sacuvana }: {
     const [otvoreno, setOtvoreno] = useState(false);
     const otkazana = p.status === 'OTKAZANA';
     const realizovana = p.status === 'REALIZOVANA';
-    const imaPopust = p.originalnaCena != null && p.originalnaCena > p.ukupanIznos;
-    const popustIznos = imaPopust ? Math.round(p.originalnaCena! - p.ukupanIznos) : 0;
+    // Razlika je gratis palačinka; porudžbine iz starog programa imaju popust.
+    const umanjeno = p.originalnaCena != null && p.originalnaCena > p.ukupanIznos;
+    const razlika = umanjeno ? Math.round(p.originalnaCena! - p.ukupanIznos) : 0;
+    const imaGratis = p.stavke.some(s => s.gratis);
 
     return (
         <motion.div
@@ -190,7 +191,7 @@ function Priznanica({ p, popust, onPoruciPonovo, onSacuvaj, sacuvana }: {
                         {otkazana ? 'otkazana' : '✓ preuzeta'}
                     </span>
                     <span>
-                        {imaPopust && <span className={styles.cenaS}>{p.originalnaCena!.toLocaleString('sr-RS')} </span>}
+                        {umanjeno && <span className={styles.cenaS}>{p.originalnaCena!.toLocaleString('sr-RS')} </span>}
                         <span className={`${styles.cenaV} ${otkazana ? styles.cenaOtkazana : ''}`}>
                             {p.ukupanIznos.toLocaleString('sr-RS')}<span className={styles.rsd}>RSD</span>
                         </span>
@@ -201,7 +202,7 @@ function Priznanica({ p, popust, onPoruciPonovo, onSacuvaj, sacuvana }: {
             {/* Sažetak stavki + strelica (uvek vidljivo) */}
             <div className={styles.sazetiRed}>
                 <span className={styles.sazetiStavke}>
-                    {sazetakStavki(p)}{otkazana ? ' · bez bodova' : ''}
+                    {sazetakStavki(p)}
                 </span>
                 {!otkazana && (
                     <ChevronDole size={17} className={otvoreno ? styles.chevOpen : styles.chev} />
@@ -222,7 +223,7 @@ function Priznanica({ p, popust, onPoruciPonovo, onSacuvaj, sacuvana }: {
                             <div key={i} className={styles.stavR}>
                                 <div className={styles.stavRGlava}>
                                     <span className={styles.stavK}>{s.kolicina}×</span>
-                                    <span>{s.nazivProizvoda}</span>
+                                    <span>{s.nazivProizvoda}{s.gratis && ' (gratis)'}</span>
                                     <span className={styles.stavDots} />
                                     <span>{s.iznosStavke.toLocaleString('sr-RS')} RSD</span>
                                 </div>
@@ -246,12 +247,10 @@ function Priznanica({ p, popust, onPoruciPonovo, onSacuvaj, sacuvana }: {
                             <p className={styles.napomenaRed}>napomena: {p.napomena}</p>
                         )}
 
-                        {(imaPopust || realizovana) && (
+                        {(umanjeno || (realizovana && p.pecat)) && (
                             <div className={styles.popustRed}>
-                                <span>{imaPopust ? `popust −${popust}%: −${popustIznos.toLocaleString('sr-RS')} RSD` : ''}</span>
-                                {realizovana && (
-                                    <span>+{Math.floor(p.ukupanIznos / 100).toLocaleString('sr-RS')} bodova</span>
-                                )}
+                                <span>{umanjeno ? `${imaGratis ? 'gratis palačinka' : 'popust'} −${razlika.toLocaleString('sr-RS')} RSD` : ''}</span>
+                                {realizovana && p.pecat && <span>+1 pečat</span>}
                             </div>
                         )}
                     </motion.div>
@@ -557,9 +556,6 @@ export default function IstorijaPage() {
                                 <Priznanica
                                     key={p.porudzbinaId}
                                     p={p}
-                                    popust={p.originalnaCena && p.originalnaCena > p.ukupanIznos
-                                        ? Math.round((1 - p.ukupanIznos / p.originalnaCena) * 100)
-                                        : 0}
                                     onPoruciPonovo={poruciPonovo}
                                     onSacuvaj={id => setOmiljenaModal(id)}
                                     sacuvana={sacuvane.includes(p.porudzbinaId)}

@@ -162,6 +162,22 @@ class KarticaIntegracioniTest {
         proveriKarticu(0, 0);
     }
 
+    /** Istorija i praćenje kažu gostu koja porudžbina je donela pečat. */
+    @Test
+    void istorijaPokazujeKojaPorudzbinaJeDonelaPecat() {
+        JsonNode saPecatom = naruci(stavka(palacinka, false));
+        preuzmi(saPecatom);
+        JsonNode uToku = naruci(stavka(palacinka, false));
+
+        JsonNode moje = posalji(HttpMethod.GET, "/api/porudzbine/moje", null, gost).getBody().get("content");
+        assertEquals(uToku.get("porudzbinaId"), moje.get(0).get("porudzbinaId"));
+        assertFalse(moje.get(0).get("pecat").asBoolean());
+        assertTrue(moje.get(1).get("pecat").asBoolean());
+
+        assertTrue(posalji(HttpMethod.GET, "/api/porudzbine/" + saPecatom.get("porudzbinaId").asLong(), null, gost)
+                .getBody().get("pecat").asBoolean());
+    }
+
     /** Poslednja odbrana je u bazi, nezavisno od servisa. */
     @Test
     void bazaOdbijaDrugiPecatZaIstuPorudzbinu() {

@@ -31,6 +31,7 @@ export interface StavkaPorudzbine {
     kolicina: number;
     cena: number;
     iznosStavke: number;
+    gratis?: boolean;                 // gratis palačinka sa pečat-kartice
     dodaci?: StavkaDodatak[];
 }
 
@@ -40,7 +41,8 @@ export interface Porudzbina {
     datum: string;
     status: StatusPorudzbine;
     ukupanIznos: number;
-    originalnaCena?: number;          // istorija (prikaz popusta)
+    originalnaCena?: number;          // puna cena, pre gratis palačinke
+    pecat?: boolean;                  // da li je donela pečat (istorija i praćenje)
     procenjenoVreme?: number | null;  // panel
     korisnikIme?: string;             // panel
     napomena?: string;

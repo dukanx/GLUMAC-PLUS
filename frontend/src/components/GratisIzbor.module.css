@@ -1,0 +1,40 @@
+.dugme {
+    font-family: var(--font-cav);
+    font-size: 19px;
+    line-height: 1.2;
+    color: var(--rust);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    background: none;
+    border: 0;
+    /* Vidljivo je samo podvučeno slovo, a polje dodira je više. */
+    padding: 9px 0;
+    text-align: left;
+}
+
+.izabrano {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 14px;
+    font-family: var(--font-cav);
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--zel);
+}
+
+.izabrano .dugme {
+    font-weight: 400;
+    color: var(--ink70);
+}
+
+.podsetnik {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 2px dashed var(--ink12);
+    font-family: var(--font-cav);
+    font-size: 19px;
+    line-height: 1.25;
+    color: var(--ink70);
+}

@@ -1,7 +1,7 @@
-// Auth servis — prijava, registracija, tekući korisnik, loyalty programi.
+// Auth servis — prijava, registracija, tekući korisnik.
 // Ekvivalent Angular AuthService / Android ApiService auth endpointa.
 import { apiFetch } from './client';
-import type { Korisnik, LoyaltyProgram } from '../types/korisnik';
+import type { Korisnik } from '../types/korisnik';
 
 export interface LoginOdgovor {
     korisnik: Korisnik;
@@ -24,8 +24,4 @@ export function register(ime: string, email: string, lozinka: string) {
 
 export function getMe() {
     return apiFetch<Korisnik>('/api/korisnici/me', { auth: true });
-}
-
-export function getLoyaltyProgrami() {
-    return apiFetch<LoyaltyProgram[]>('/api/loyalty_program');
 }

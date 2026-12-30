@@ -3,6 +3,7 @@ import { useCart } from '../context/CartContext';
 import { TIP_LABELE, type TipPorudzbine } from '../types/porudzbina';
 import { cenaStavke } from '../utils/korpa';
 import { usePorucivanje } from '../hooks/usePorucivanje';
+import { GratisRacun, GratisUzStavku } from './GratisIzbor';
 import { Korpa } from './Doodle';
 import { NatpisDugmeta } from './Ucitavanje';
 import styles from './MiniKorpa.module.css';
@@ -14,7 +15,7 @@ export default function MiniKorpa() {
         tipPorudzbine, setTipPorudzbine,
         napomena, setNapomena,
         porucivanjeUToku, uspesno, greska,
-        popust, ukupnaCena, zaPlacanje, popustIznos,
+        ukupnaCena, zaPlacanje,
         naruci,
     } = usePorucivanje();
 
@@ -104,6 +105,7 @@ export default function MiniKorpa() {
                                         <span className={styles.rsd}>RSD</span>
                                     </span>
                                 </div>
+                                <GratisUzStavku stavka={item} />
                             </motion.div>
                         ))}
                     </AnimatePresence>
@@ -135,17 +137,12 @@ export default function MiniKorpa() {
                         />
                     </div>
 
-                    {popust > 0 && (
-                        <div className={styles.popustRed}>
-                            <span>loyalty popust ({popust}%)</span>
-                            <span>−{popustIznos} RSD</span>
-                        </div>
-                    )}
+                    <GratisRacun klasaReda={styles.popustRed} />
 
                     <div className={styles.ukupnoRed}>
                         <span className={styles.ukupnoLab}>UKUPNO</span>
                         <span>
-                            {popust > 0 && <span className={styles.ukupnoStaro}>{ukupnaCena}</span>}
+                            {zaPlacanje < ukupnaCena && <span className={styles.ukupnoStaro}>{ukupnaCena}</span>}
                             <span className={styles.ukupnoVrednost}>
                                 {zaPlacanje}<span className={styles.rsd}>RSD</span>
                             </span>

@@ -18,6 +18,9 @@ import { Tackice } from '../components/Ucitavanje';
 import { flyToCart } from '../utils/flyToCart';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useKartica } from '../context/KarticaContext';
+import PecatKartica from '../components/PecatKartica';
+import { brojPecata } from '../utils/kartica';
 import { useRadnoVreme } from '../hooks/useRadnoVreme';
 import { uPonudi, type Proizvod } from '../types/proizvod';
 import * as proizvodiApi from '../api/proizvodi';
@@ -125,7 +128,8 @@ function RadnoVreme() {
 }
 
 export default function HomePage() {
-    const { korisnik, loyaltyProgrami, popust } = useAuth();
+    const { korisnik } = useAuth();
+    const { pravila, kartica } = useKartica();
     const { dodaj } = useCart();
     const { danas } = useRadnoVreme();
     const [proizvodi, setProizvodi] = useState<Proizvod[]>([]);
@@ -149,20 +153,6 @@ export default function HomePage() {
             .filter((p): p is Proizvod => !!p && p.dostupan !== false),
         [proizvodi]
     );
-
-    // Loyalty nivoi sortirani po pragu (sa backenda)
-    const nivoi = useMemo(
-        () => [...loyaltyProgrami].sort((a, b) => a.pragBodova - b.pragBodova),
-        [loyaltyProgrami]
-    );
-
-    const sledeciNivo = korisnik
-        ? nivoi.find(n => n.pragBodova > korisnik.brojBodova)
-        : undefined;
-
-    const progresDo = sledeciNivo && korisnik
-        ? Math.min(100, Math.round(korisnik.brojBodova / sledeciNivo.pragBodova * 100))
-        : 100;
 
     const danasVreme = danas?.vreme ?? null;
 
@@ -257,7 +247,7 @@ export default function HomePage() {
                         Poruči odmah
                     </Link>
                     <Link to="/loyalty" className={styles.hbtn}>
-                        Loyalty program{' '}
+                        Pečat-kartica{' '}
                         <svg style={{ width: 17, height: 17, verticalAlign: -2 }} viewBox="0 0 60 60" fill="none"><path d="M30 6 L 34 24 L 52 28 L 34 33 L 30 52 L 26 33 L 8 28 L 26 24 Z" stroke="currentColor" strokeWidth="4" strokeLinejoin="round" /></svg>
                     </Link>
                     <span className={styles.ctaStrel}>
@@ -282,7 +272,7 @@ export default function HomePage() {
                             <svg className={styles.ctaIko} viewBox="0 0 60 70" fill="none"><path d="M10 8 C 24 4, 38 4, 50 8 L 48 62 C 36 66, 24 66, 12 62 Z" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" /><path d="M20 24 L 40 24 M20 34 L 42 34 M20 44 L 36 44" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" /></svg>
                         </Link>
                         <Link to="/loyalty" className={`${styles.hbtn} ${styles.hpLoy}`}>
-                            Loyalty program{' '}
+                            Pečat-kartica{' '}
                             <svg style={{ width: 16, height: 16, verticalAlign: -2 }} viewBox="0 0 60 60" fill="none"><path d="M30 6 L 34 24 L 52 28 L 34 33 L 30 52 L 26 33 L 8 28 L 26 24 Z" stroke="currentColor" strokeWidth="4" strokeLinejoin="round" /></svg>
                         </Link>
                         <div className={styles.hpInfo}>
@@ -347,7 +337,7 @@ export default function HomePage() {
                                     <em className={styles.uspBr}>1.</em>
                                     <div>
                                         <h3 className={styles.uspH}>Poruči direktno</h3>
-                                        <p className={styles.uspP}>Online narudžbina kroz sajt — bodovi se automatski pripisuju.</p>
+                                        <p className={styles.uspP}>Online narudžbina kroz sajt, a pečat ti se upiše kad je preuzmeš.</p>
                                     </div>
                                 </li>
                             </Rvl>
@@ -364,15 +354,15 @@ export default function HomePage() {
                                 <li className={styles.uspRow}>
                                     <em className={styles.uspBr}>3.</em>
                                     <div>
-                                        <h3 className={styles.uspH}>Skupljaj bodove</h3>
-                                        <p className={styles.uspP}>Svaka porudžbina donosi loyalty bodove i popuste.</p>
+                                        <h3 className={styles.uspH}>Skupljaj pečate</h3>
+                                        <p className={styles.uspP}>Kad popuniš karticu, sledeća palačinka je gratis.</p>
                                     </div>
                                 </li>
                             </Rvl>
                         </ol>
                         <div className={styles.dostCtas}>
                             <Link to="/meni" className={styles.hbtnPun} style={{ fontSize: 24 }}>Poruči sada</Link>
-                            <Link to="/loyalty" className={styles.dostLoyLink}>Loyalty program</Link>
+                            <Link to="/loyalty" className={styles.dostLoyLink}>Pečat-kartica</Link>
                         </div>
                     </div>
                 </div>
@@ -480,19 +470,19 @@ export default function HomePage() {
                 <img src={maskota} alt="" className={styles.maskota} />
             </section>
 
-            {/* ── Loyalty tabla ── */}
+            {/* ── Pečat-kartica ── */}
             <section className={styles.tabla}>
                 <svg className={styles.doodle} style={{ top: 44, right: '7%', width: 58, color: '#FFC244', opacity: .85, transform: 'rotate(8deg)' }} viewBox="0 0 60 60" fill="none"><path d="M8 8 C 20 3, 40 3, 52 8 C 54 22, 50 42, 30 52 C 10 42, 6 22, 8 8 Z" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /><path d="M16 22 C 19 19, 23 19, 26 22 M34 22 C 37 19, 41 19, 44 22" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /><path d="M20 35 C 25 41, 35 41, 40 35" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
                 <div className={styles.split}>
                     <div>
-                        <span className={styles.eyeb}>Loyalty program</span>
+                        <span className={styles.eyeb}>Pečat-kartica</span>
                         <h2 className={styles.h2}>Nagrađujemo<br /><span className={`${styles.rust} ${styles.brushHi}`}>vernost.</span></h2>
                         <p className={styles.tablaOpis}>
-                            Svaka porudžbina donosi bodove. Više bodova — veći popust.
-                            Naš najviši nivo nosi naziv koji zaslužuje.
+                            Svaka porudžbina preko sajta donosi pečat. Kad popuniš karticu,
+                            sledeća palačinka je gratis.
                         </p>
                         <Link to="/loyalty" className={styles.tbtn}>
-                            {korisnik ? 'Pogledaj svoj status' : 'Saznaj više'}
+                            {korisnik ? 'Pogledaj svoju karticu' : 'Kako radi'}
                         </Link>
                     </div>
                     <div>
@@ -500,49 +490,32 @@ export default function HomePage() {
                             <div className={styles.loyKart}>
                                 <span className={styles.tapeZ} style={{ left: '26%' }} />
                                 <div className={styles.loyKHRed}>
-                                    <span className={styles.loyKH}>Loyalty kartica</span>
+                                    <span className={styles.loyKH}>Pečat-kartica</span>
                                     <span className={styles.loyBr}>
                                         {korisnik ? `br. ${String(korisnik.id).padStart(4, '0')}` : 'tvoja buduća kartica'}
                                     </span>
                                 </div>
-                                <div className={styles.loyBod}>
-                                    <span className={styles.loyBodV}>{korisnik?.brojBodova ?? 0}</span>
-                                    <span className={styles.loyBodL}>bodova</span>
-                                    {korisnik?.loyaltyNivo && (
-                                        <span className={styles.loyBodNiv}>· {korisnik.loyaltyNivo}</span>
-                                    )}
-                                </div>
-                                <div className={styles.loyProg}>
-                                    <div className={styles.loyProgFill} style={{ width: `${korisnik ? progresDo : 0}%` }} />
-                                </div>
+                                {pravila && (
+                                    <div className={styles.loyPolja}>
+                                        <PecatKartica
+                                            pecata={kartica?.gratisPalacinki ? pravila.pecataZaGratis : kartica?.pecata ?? 0}
+                                            ukupno={pravila.pecataZaGratis}
+                                        />
+                                    </div>
+                                )}
                                 <p className={styles.loyProgTxt}>
-                                    {korisnik && sledeciNivo
-                                        ? <>još {sledeciNivo.pragBodova - korisnik.brojBodova} bodova do — <b>{sledeciNivo.nivo}</b></>
-                                        : korisnik
-                                            ? <>na najvišem si nivou ♥</>
-                                            : <>registruj se i počni da skupljaš</>}
+                                    {!kartica
+                                        ? <>registruj se i počni da skupljaš</>
+                                        : kartica.gratisPalacinki > 0
+                                            ? <>puna je, <b>sledeća palačinka je gratis</b></>
+                                            : <>još <b>{brojPecata(kartica.pecataZaGratis - kartica.pecata)}</b> do gratis palačinke</>}
                                 </p>
-                                <p className={styles.loyKF}>svaka porudžbina donosi bodove</p>
-                                {popust > 0 && (
-                                    <div className={styles.loyPecat}><b>−{popust}%</b><span>popusta</span></div>
+                                {pravila && (
+                                    <p className={styles.loyKF}>pečat donosi porudžbina od bar {pravila.minimalanIznos} RSD</p>
                                 )}
                             </div>
                         </Rvl>
-                        {nivoi.length > 0 && (
-                            <div className={styles.loyNivRow}>
-                                {nivoi.map((n, i) => (
-                                    <Rvl key={n.id} delay={i * 0.1} className={`${styles.loyNiv} ${i === nivoi.length - 1 ? styles.kZut : ''}`}>
-                                        <span className={styles.loyNivKrug}>
-                                            <svg viewBox="0 0 80 80" fill="none"><path d="M40 6 C 62 4, 76 18, 74 40 C 72 62, 58 75, 38 74 C 16 73, 5 58, 6 38 C 7 18, 22 8, 44 7" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
-                                            <em>{n.popust}%</em>
-                                        </span>
-                                        <p className={styles.loyNivN}>{n.nivo}</p>
-                                        <p className={styles.loyNivB}>{n.pragBodova.toLocaleString('sr-RS')} bodova</p>
-                                    </Rvl>
-                                ))}
-                            </div>
-                        )}
-                        <p className={styles.loyPS}>p.s. glavna uloga se zaslužuje ♥</p>
+                        <p className={styles.loyPS}>p.s. šesta je na naš račun ♥</p>
                     </div>
                 </div>
             </section>
@@ -661,7 +634,7 @@ export default function HomePage() {
                     <img src={gpWhite} alt="Glumac Plus" className={styles.footLogo} />
                     <nav className={styles.footNav}>
                         <Link to="/meni" className={styles.footL}>Meni</Link>
-                        <Link to="/loyalty" className={styles.footL}>Loyalty</Link>
+                        <Link to="/loyalty" className={styles.footL}>Pečat-kartica</Link>
                         {korisnik ? (
                             <Link to="/istorija" className={styles.footL}>Porudžbine</Link>
                         ) : (
