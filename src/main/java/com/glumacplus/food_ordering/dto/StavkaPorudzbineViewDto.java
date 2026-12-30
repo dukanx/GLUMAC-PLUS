@@ -10,6 +10,8 @@ public class StavkaPorudzbineViewDto {
     private double kolicina;
     private BigDecimal cena;
     private BigDecimal iznosStavke;
+    /** Gratis palačinka sa pečat-kartice: cena je upisana, ali se ne naplaćuje. */
+    private boolean gratis;
     /** Dodaci izabrani uz ovu stavku (prazno ako ih nema). */
     private List<StavkaDodatakViewDto> dodaci = new ArrayList<>();
 
@@ -22,6 +24,14 @@ public class StavkaPorudzbineViewDto {
     }
 
 
+
+    public boolean isGratis() {
+        return gratis;
+    }
+
+    public void setGratis(boolean gratis) {
+        this.gratis = gratis;
+    }
 
     public String getNazivProizvoda() {
         return nazivProizvoda;

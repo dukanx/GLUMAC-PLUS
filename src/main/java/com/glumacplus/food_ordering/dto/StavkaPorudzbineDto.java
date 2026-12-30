@@ -23,6 +23,9 @@ public class StavkaPorudzbineDto {
     @Max(value = 50, message = "Količina može biti najviše 50")
     private int kolicina;
 
+    /** Da li gost ovu palačinku uzima gratis, sa pune pečat-kartice. Tada je količina 1. */
+    private boolean gratis;
+
     /** Opcioni dodaci uz ovu stavku (prazno ako ih nema). */
     @Valid
     private List<StavkaDodatakDto> dodaci = new ArrayList<>();
@@ -32,6 +35,8 @@ public class StavkaPorudzbineDto {
     public void setProizvodId(Long proizvodId) { this.proizvodId = proizvodId; }
     public int getKolicina() { return kolicina; }
     public void setKolicina(int kolicina) { this.kolicina = kolicina; }
+    public boolean isGratis() { return gratis; }
+    public void setGratis(boolean gratis) { this.gratis = gratis; }
     public List<StavkaDodatakDto> getDodaci() { return dodaci; }
     public void setDodaci(List<StavkaDodatakDto> dodaci) { this.dodaci = dodaci == null ? new ArrayList<>() : dodaci; }
 }

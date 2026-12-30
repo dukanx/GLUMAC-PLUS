@@ -27,6 +27,10 @@ public class Proizvod {
     /** Naziv kategorije ({@code tip}) pod kojom se vode dodaci. */
     public static final String TIP_DODACI = "Dodaci";
 
+    /** Kategorije ({@code tip}) u kojima su palačinke. Samo one mogu da budu gratis na pečat-kartici. */
+    public static final Set<String> TIPOVI_PALACINKI =
+            Set.of("Slane", "Slatke", "Posno slano", "Posno slatko", "Premium kremovi");
+
     /** Jedinstveni identifikator proizvoda. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -299,6 +303,13 @@ public class Proizvod {
         }
         this.ugljeniHidrati = ugljeniHidrati;
     }
+
+    /**
+     * Vraća da li je proizvod palačinka, po kategoriji.
+     *
+     * @return {@code true} ako je iz neke od {@link #TIPOVI_PALACINKI}
+     */
+    public boolean jePalacinka() { return tip != null && TIPOVI_PALACINKI.contains(tip); }
 
     /**
      * Vraća da li je proizvod trenutno dostupan za naručivanje.
